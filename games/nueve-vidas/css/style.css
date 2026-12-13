@@ -165,6 +165,9 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 .overlay {
   position: fixed; inset: 0; background: rgba(8, 12, 9, 0.8); display: flex; align-items: center; justify-content: center;
   padding: 20px; z-index: 10; backdrop-filter: blur(3px); overflow: auto;
+  /* es fija y no hereda el relleno de #app: respeta por su cuenta la isla dinámica y la barra de inicio */
+  padding: max(20px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) max(20px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+           max(20px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
 }
 .screen {
   width: min(760px, 100%); max-height: 100%; overflow: auto; background: var(--panel); border-radius: 18px; padding: 26px 30px;
@@ -320,7 +323,10 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #wave-title, #wave-preview, #wave-text { display: none; }
   .countdown { margin: 0 0 6px; }
   #btn-wave { padding: 9px 8px; font-size: 14px; }
-  .overlay { padding: 8px; }
+  .overlay {
+    padding: max(8px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) max(8px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+             max(8px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) max(8px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  }
   .screen { padding: 14px 18px; border-radius: 14px; }
   .title { font-size: 32px; }
   .title-row canvas { width: 80px; height: 80px; }
@@ -344,6 +350,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #rotate {
     display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; text-align: center;
     background: var(--bg); color: var(--accent); font-weight: 800; font-size: 18px;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
   #rotate svg { animation: rotate-hint 2.4s ease-in-out infinite; }
   #rotate p { color: var(--text); margin-top: 14px; }
