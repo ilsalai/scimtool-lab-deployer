@@ -13,12 +13,16 @@
   <style>
     :root { color-scheme: dark; --bg: #15201a; --panel: #1f2d25; --line: rgba(255, 255, 255, 0.08); --text: #eef2e6; --muted: #a7b3a3; --accent: #f1a53c; --gold: #f1c74c; }
     * { box-sizing: border-box; }
-    html { background: var(--bg); }
+    /* La página se desplaza dentro de <body>, no con la ventana: dentro de la app de iOS el
+       desplazamiento de la ventana está apagado para que el juego no rebote, y esta página quedaría
+       clavada arriba. Los márgenes seguros llegan igual que en el juego (variable de la app o env()). */
+    html { background: var(--bg); height: 100%; overflow: hidden; }
     body {
-      margin: 0; background: var(--bg); color: var(--text);
+      margin: 0; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; outline: none;
+      background: var(--bg); color: var(--text);
       font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
-      padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
-               max(28px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+      padding: max(20px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) max(20px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+               max(28px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
     }
     main { max-width: 680px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 30px; }
     .kicker { color: var(--accent); text-transform: uppercase; letter-spacing: 0.14em; font-size: 12px; font-weight: 700; margin: 0 0 4px; }
@@ -34,7 +38,7 @@
     @media (max-width: 520px) { main { padding: 20px 18px 24px; } h1 { font-size: 24px; } }
   </style>
 </head>
-<body>
+<body tabindex="-1">
 <main>
   <p class="kicker">Nueve Vidas</p>
   <h1>Política de privacidad</h1>
@@ -76,9 +80,13 @@
   <a class="volver" id="volver" href="index.html">← Volver al juego</a>
 </main>
 <script>
+  // El foco va a la página para que las teclas (flechas, AvPág, espacio) la desplacen sin tener que tocarla antes.
+  document.body.focus({ preventScroll: true });
   // Si se llegó desde el juego, «Volver» regresa a donde se estaba en vez de cargarlo de nuevo.
+  // Si se llegó desde otro sitio (la ficha de una tienda, un buscador), el enlace lleva al juego.
   document.getElementById('volver').addEventListener('click', function (e) {
-    if (history.length > 1) { e.preventDefault(); history.back(); }
+    var carpeta = location.href.split(/[?#]/)[0].replace(/[^\/]*$/, '');
+    if (history.length > 1 && document.referrer.indexOf(carpeta) === 0) { e.preventDefault(); history.back(); }
   });
 </script>
 </body>

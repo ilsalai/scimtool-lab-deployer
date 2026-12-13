@@ -26,9 +26,10 @@ Está escrito para quien nunca publicó una app. Sigue los pasos en orden; cada 
 dentro de `games/nueve-vidas-app`.
 
 > **Qué se probó y qué no.** El script que arma `www/`, el puente `js/nativo.js` (con un teléfono de
-> mentira), el ícono y las capturas se probaron en esta máquina. Nada de lo que necesita Xcode,
-> Android Studio o un teléfono de verdad se pudo probar aquí: lo marcado con *(a confirmar)* hay
-> que mirarlo en el dispositivo.
+> mentira), el ícono y las capturas se probaron en esta máquina. Los nombres de las variables
+> globales, de los métodos y de los ajustes de Capacitor se comprobaron contra los paquetes reales
+> (núcleo 9.2.0 y plugins 9.0.x). Nada de lo que necesita Xcode, Android Studio o un teléfono de
+> verdad se pudo probar aquí: lo marcado con *(a confirmar)* hay que mirarlo en el dispositivo.
 
 ## 0. Lo que necesitas antes de empezar
 
@@ -74,7 +75,7 @@ Lo demás de ese archivo ya está decidido:
 | `ios.preferredContentMode: mobile` | En iPad, que se comporte como en el teléfono y no como un sitio de escritorio |
 | `SplashScreen.launchAutoHide` + `launchShowDuration: 3000` | La pantalla de inicio se quita sola a los 3 segundos como red de seguridad; el juego la quita antes, en cuanto el menú está pintado |
 | `SystemBars.insetsHandling: css` | Android le pasa al juego los márgenes de la cámara y de la barra de gestos |
-| `SystemBars.hidden: true` | Sin barra de estado: el juego ocupa toda la pantalla |
+| `SystemBars.hidden: true` | Sin barra de estado ni de navegación: el juego ocupa toda la pantalla |
 
 ## 3. Completar la política de privacidad
 
@@ -88,6 +89,9 @@ el juego no recopile nada (y no recopila nada).
    `https://<usuario>.github.io/<repositorio>/games/nueve-vidas/privacidad.html`. Esa dirección es la
    que se pega en App Store Connect y en Play Console.
 3. Revisa la fecha de «Última actualización».
+4. Comprueba que el juego la enlaza. La página ya viaja dentro de la app, pero al escribir esto
+   ningún botón la abre todavía: falta un enlace `<a href="privacidad.html">Privacidad</a>` en el menú
+   o en «Cómo se juega» (`../nueve-vidas/js/ui.js`). Sin él, las tiendas pueden rechazar la app.
 
 El paso 4 no deja pasar una política con datos por completar.
 
@@ -100,6 +104,8 @@ npm run preparar
 Copia `../nueve-vidas` a `www/` y la deja lista para la app:
 
 - deja fuera `tools/`, los `.md`, las plantillas y el guardado en la nube de la versión web;
+- de la carpeta del juego solo lleva las páginas y lo que ellas usan: si quedó ahí una carpeta de
+  capturas o de pruebas, no viaja (y lo avisa);
 - quita de las páginas lo que es solo de la web;
 - se detiene si algo de lo copiado nombra una dirección `http(s)://` (la app tiene que abrir en
   modo avión), si un archivo enlazado no existe, o si quedó algún rastro de la versión web;
@@ -173,7 +179,21 @@ npx cap open android     # abre Android Studio
 3. **Probar en el teléfono.** Activa las *Opciones de desarrollador* y la *Depuración USB* en el
    teléfono, conéctalo y pulsa ▶ en Android Studio (o `npm run android` desde la terminal). Para
    ver la consola del juego: `chrome://inspect` en Chrome de la computadora.
-4. **Firmar.** Crea tu llave de subida una vez, fuera del repositorio, y guarda una copia junto con
+4. **Barras que se esconden solas (opcional).** El juego oculta las barras del sistema al arrancar
+   y cada vez que vuelves a la app. Si al deslizar desde el borde reaparecen y se quedan encima
+   del juego, agrega esto en `android/app/src/main/java/…/MainActivity.java`, dentro de `onCreate`
+   y después de `super.onCreate(…)` *(a confirmar en el dispositivo)*:
+
+   ```java
+   // arriba, con los demás import:
+   import androidx.core.view.WindowCompat;
+   import androidx.core.view.WindowInsetsControllerCompat;
+
+   // dentro de onCreate: las barras asoman al deslizar y se van solas
+   WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+       .setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+   ```
+5. **Firmar.** Crea tu llave de subida una vez, fuera del repositorio, y guarda una copia junto con
    su contraseña:
 
    ```bash
@@ -184,9 +204,9 @@ npx cap open android     # abre Android Studio
    Luego, en Android Studio: *Build → Generate Signed App Bundle / APK → Android App Bundle*, eliges
    esa llave y la variante *release*. Sale un archivo `.aab`. Google guarda la llave definitiva de
    la app (*Play App Signing*); tú solo guardas la de subida.
-5. **Subir.** En Play Console: crea la app, sube el `.aab` a *Prueba interna* y pruébalo. Después,
+6. **Subir.** En Play Console: crea la app, sube el `.aab` a *Prueba interna* y pruébalo. Después,
    la prueba cerrada (12 personas, 14 días) y la solicitud de producción.
-6. **Formularios de Play Console** (*Contenido de la app*): seguridad de los datos → no se recopilan
+7. **Formularios de Play Console** (*Contenido de la app*): seguridad de los datos → no se recopilan
    ni se comparten datos; política de privacidad → la dirección del paso 3; anuncios → no; público
    objetivo → 13 años o más; clasificación de contenido → el cuestionario (hay combate de
    caricatura todo el tiempo).
@@ -222,7 +242,7 @@ npm run ios              # arma www/, sincroniza y abre Xcode
    - `ITSAppUsesNonExemptEncryption` = `NO` (el juego no cifra nada; así Apple no lo pregunta en
      cada subida);
    - `UIViewControllerBasedStatusBarAppearance` = `YES` (lo necesita Capacitor para ocultar la barra
-     de estado);
+     de estado; la plantilla ya lo trae, solo comprueba que siga ahí);
    - comprueba que exista `UILaunchStoryboardName` o `UILaunchScreen`: sin pantalla de inicio la
      subida se rechaza.
 4. **Manifiesto de privacidad.** Arrastra `nativo/PrivacyInfo.xcprivacy` (de esta carpeta) al
@@ -330,7 +350,7 @@ node ../nueve-vidas/tools/prueba-nativo.mjs
 | La app se queda en la pantalla de inicio más de 3 segundos | Conecta el inspector (pasos 7.3 y 8.6) y mira la consola: el juego no llegó a arrancar |
 | La app abre y la partida no se guarda entre aperturas | ¿Hiciste `npm run sync` con la copia de verdad? Una copia `--sin-capacitor` no lleva el puente |
 | La pantalla se apaga durante una oleada | El juego pide el bloqueo al navegador interno y no todos lo conceden *(a confirmar)*. Instala `npm install @capacitor-community/keep-awake` y `npm run sync`: el juego lo usa solo, sin tocar código *(a confirmar que ese plugin funcione con Capacitor 9)* |
-| En Android se ve la barra de navegación | El juego pide ocultarla al arrancar y al volver a la app *(a confirmar en cada teléfono)*; reaparece un momento si deslizas desde el borde, y eso es del sistema |
+| En Android se ven las barras del sistema | El juego las oculta al arrancar y al volver a la app *(a confirmar en cada teléfono)*. Si reaparecen al deslizar desde el borde y no se van, agrega la línea del paso 7.4 |
 | Tras una llamada no suena | El juego reanuda el sonido al volver y, si el motor de audio quedó trabado, lo reemplaza por uno nuevo; si aun así calla, toca la pantalla y revisa el interruptor de silencio |
 | Xcode rechaza la subida por el ícono | El ícono no puede tener transparencia: vuelve a generar con `npm run recursos` a partir de `resources/icon-only.png`, que no la tiene |
 

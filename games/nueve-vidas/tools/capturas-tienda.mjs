@@ -193,6 +193,8 @@ for (const tam of tamanos) {
     if (soloEscenas && !soloEscenas.includes(esc.id)) continue;
     // En batalla se dejan correr unos instantes de verdad: proyectiles en el aire, golpes, humo.
     await page.waitForTimeout(esc.espera ? 350 : 1100);
+    // Sin el aro de foco del teclado alrededor del botón principal: en un teléfono no se ve.
+    await page.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); });
     const archivo = path.join(carpeta, esc.archivo + '.png');
     await page.screenshot({ path: archivo });
     const c = leerCabecera(fs.readFileSync(archivo));

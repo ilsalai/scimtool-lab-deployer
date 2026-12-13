@@ -206,7 +206,7 @@ node tools/combate.mjs ./capturas silo 6             # los cuadros de cada ataqu
 node tools/artefacto.mjs ./salida/nueve-vidas.html   # la página para publicar en claude.ai
 node tools/prueba-nativo.mjs      # comprueba el puente con la app: guardado, botón Atrás, pausa, audio
 node tools/icono.mjs              # redibuja el ícono y la pantalla de inicio en ../nueve-vidas-app/resources
-node tools/capturas-tienda.mjs ./ficha   # capturas en los tamaños que piden las tiendas
+node tools/capturas-tienda.mjs ../nueve-vidas-app/capturas   # capturas en los tamaños que piden las tiendas
 ```
 
 `pruebas.js`, `simulate.js` y `artefacto.mjs` solo necesitan Node. `smoke.mjs`, `galeria.mjs` y

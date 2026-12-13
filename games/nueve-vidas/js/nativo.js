@@ -10,7 +10,7 @@
  * Lo único que también sirve en la web es mantener la pantalla encendida
  * durante una oleada (despierta), porque eso es una API del navegador.
  *
- * El puente no conoce la interfaz: avisa (alAtras, alPausar, alReanudar) y
+ * El puente no conoce la interfaz: avisa (alAtras, alPausar, alReanudar, alRestaurar) y
  * js/main.js conecta esos avisos con TD.ui. Los plugins llegan como variables
  * globales que deja cada <script> de Capacitor (los inyecta
  * nueve-vidas-app/scripts/preparar-www.mjs). */
@@ -64,15 +64,18 @@
     for (const [k, op] of pend) {
       // Una detrás de otra: un borrado nunca puede adelantarse al guardado anterior.
       cola = cola.then(() => (op.borrar ? Prefs.remove({ key: k }) : Prefs.set({ key: k, value: op.valor })))
-        .then(() => { if (op.borrar) copia.delete(k); else copia.set(k, op.valor); },
-          () => { /* es un respaldo: si no llegó, respaldar() lo vuelve a mandar al salir de la app */ });
+        .then(() => { if (op.borrar) copia.delete(k); else copia.set(k, op.valor); }, () => {
+          // Es un respaldo: lo que no llegó lo vuelve a mandar respaldar() al salir de la app. Un borrado
+          // se deja anotado para eso, salvo que la clave ya vuelva a tener algo (una partida nueva).
+          if (op.borrar && !pend.has(k) && leer(k) == null) pend.set(k, op);
+        });
     }
     pend.clear();
     return cola;
   }
 
   /* ------------------------------------------------------- avisos */
-  const oyentes = { atras: [], pausa: [], regreso: [] };
+  const oyentes = { atras: [], pausa: [], regreso: [], tarde: [] };
   const alta = (lista) => (fn) => { lista.push(fn); return () => { const i = lista.indexOf(fn); if (i >= 0) lista.splice(i, 1); }; };
   /** Llama a todos; devuelve true si alguno dijo que lo resolvió. */
   function avisar(lista) {
@@ -96,7 +99,8 @@
     avisar(oyentes.regreso);
     encender();
   }
-  function ocultarBarras() { if (Barras) pedir(Barras, 'hide', { bar: 'NavigationBar' }); }
+  /** Sin decir cuál, Capacitor oculta las dos: la de estado y la de navegación (igual que `hidden` en la configuración). */
+  function ocultarBarras() { if (Barras) pedir(Barras, 'hide'); }
   /** Sin nada que cerrar en el juego, Atrás manda la app al fondo, como hace Android con cualquier otra. */
   function salir() {
     Promise.resolve().then(() => App.minimizeApp()).catch(() => App.exitApp()).catch(() => { /* sin salida: se queda donde está */ });
@@ -158,7 +162,8 @@
 
     /** Al arrancar la app, antes de leer la campaña: lo que el WebView haya perdido vuelve desde la copia
      *  nativa, y si la copia es más nueva que lo que hay (el último guardado no llegó al disco) gana la copia.
-     *  Resuelve con las claves restauradas. Nunca falla y nunca tarda más de ESPERA. */
+     *  Resuelve con las claves restauradas. Nunca falla y nunca tarda más de ESPERA: si el teléfono contesta
+     *  después, el juego ya arrancó, y entonces solo vuelve lo que siga faltando (y se avisa: alRestaurar). */
     preparar() {
       if (!Prefs) return Promise.resolve([]);
       let vencido = false, reloj = null;
@@ -167,15 +172,18 @@
         const claves = ((lista && lista.keys) || []).filter((k) => typeof k === 'string' && k.startsWith(PREFIJO));
         const valores = await Promise.all(claves.map((k) => Prefs.get({ key: k }).then((r) => (r ? r.value : null), () => null)));
         const vueltas = [];
-        if (vencido) return vueltas; // el juego ya arrancó sin esperar: no se le cambia el suelo bajo los pies
         claves.forEach((k, i) => {
           const v = valores[i];
           if (typeof v !== 'string') return;
           copia.set(k, v);
           const local = leer(k);
-          if (local !== v && (local == null || fecha(v) > fecha(local)) && escribir(k, v)) vueltas.push(k);
+          // Si el juego ya arrancó sin esperar (vencido), lo que está usando no se le cambia bajo los pies.
+          if (local !== v && (local == null || (!vencido && fecha(v) > fecha(local))) && escribir(k, v)) vueltas.push(k);
         });
         nativo.respaldar(); // y al revés: lo que el WebView tiene y la copia no (o lo tiene más viejo)
+        // Sin este aviso, un WebView vaciado más un teléfono lento dejarían al jugador ante «Empezar»,
+        // y su primer guardado pisaría la partida que estaba en camino.
+        if (vencido && vueltas.length) avisar(oyentes.tarde);
         return vueltas;
       })().catch(() => []);
       const limite = new Promise((res) => { reloj = setTimeout(() => { vencido = true; res([]); }, ESPERA); });
@@ -249,6 +257,8 @@
     /** La app deja de verse (también con una llamada o el centro de control, que no ocultan la página). */
     alPausar: alta(oyentes.pausa),
     alReanudar: alta(oyentes.regreso),
+    /** La copia llegó con el juego ya arrancado (ver preparar) y devolvió algo que faltaba. */
+    alRestaurar: alta(oyentes.tarde),
   };
   TD.nativo = nativo;
   if (!activo) return;

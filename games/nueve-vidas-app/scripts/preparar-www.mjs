@@ -5,6 +5,8 @@
  *
  *  1. Copia el juego sin lo que no viaja: tools/, los .md, las plantillas (archivos
  *     que empiezan con _) y js/nube.js, que es el guardado en la nube de la versión web.
+ *     De la carpeta del juego solo viajan las páginas y lo que ellas usan: una carpeta
+ *     de capturas o de pruebas que haya quedado ahí no termina dentro de la app.
  *  2. Quita de las páginas lo que es solo de la web: el botón <claude-share>, la
  *     etiqueta de js/nube.js y los bloques marcados con data-solo-web.
  *  3. Se niega a seguir si algo de lo copiado nombra una dirección http(s) (la app
@@ -86,12 +88,38 @@ function prepararIndex(html, vendor) {
   return html;
 }
 
+/** Todo el texto que viaja de un archivo o de una carpeta del juego (para ver qué nombra). */
+function textoDe(rel, esCarpeta) {
+  if (!esCarpeta) return TEXTO.test(rel) ? fs.readFileSync(path.join(juego, rel), 'utf8') : '';
+  return fs.readdirSync(path.join(juego, rel), { withFileTypes: true })
+    .filter((e) => viaja(path.join(rel, e.name), e.isDirectory()))
+    .map((e) => textoDe(path.join(rel, e.name), e.isDirectory())).join('\n');
+}
+
+/** Lo que viaja de la carpeta del juego: sus páginas y, a partir de ellas, las carpetas y los archivos
+ *  que nombran (y lo que nombran esos a su vez). Lo demás queda fuera y se avisa: son capturas, pruebas
+ *  o notas que alguien dejó dentro del juego, y en la app solo serían peso. */
+function primerNivel() {
+  const todos = fs.readdirSync(juego, { withFileTypes: true }).filter((e) => viaja(e.name, e.isDirectory()));
+  const dentro = todos.filter((e) => !e.isDirectory() && /\.html?$/i.test(e.name));
+  for (let i = 0; i < dentro.length; i++) {
+    const texto = textoDe(dentro[i].name, dentro[i].isDirectory());
+    for (const e of todos) {
+      if (dentro.includes(e)) continue;
+      const nombre = e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (e.isDirectory() ? '/' : '(?![\\w.-])');
+      if (new RegExp(`(^|["'\`(=/\\s])${nombre}`, 'm').test(texto)) dentro.push(e);
+    }
+  }
+  for (const e of todos) if (!dentro.includes(e)) avisos.push(`No viaja ${e.name}${e.isDirectory() ? '/' : ''}: ninguna página del juego lo usa. Si no es del juego, sácalo de ../nueve-vidas.`);
+  return new Set(dentro.map((e) => e.name));
+}
+
 /** Copia una carpeta del juego. Las páginas se limpian en el camino. */
-function copiar(rel) {
+function copiar(rel, solo = null) {
   const origen = path.join(juego, rel);
   for (const ent of fs.readdirSync(origen, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const r = path.join(rel, ent.name);
-    if (!viaja(r, ent.isDirectory())) continue;
+    if (!viaja(r, ent.isDirectory()) || (solo && !solo.has(ent.name))) continue;
     const destino = path.join(www, r);
     if (ent.isDirectory()) { fs.mkdirSync(destino, { recursive: true }); copiar(r); continue; }
     if (/\.html?$/i.test(ent.name)) fs.writeFileSync(destino, limpiarHtml(fs.readFileSync(path.join(juego, r), 'utf8')));
@@ -161,7 +189,7 @@ if (!fs.existsSync(path.join(juego, 'index.html'))) {
 }
 fs.rmSync(www, { recursive: true, force: true });
 fs.mkdirSync(www, { recursive: true });
-copiar('');
+copiar('', primerNivel());
 
 const vendor = [], faltan = [];
 if (!prueba) {

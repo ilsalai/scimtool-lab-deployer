@@ -1,6 +1,8 @@
 # Lo que se instala o se genera
 node_modules/
 www/
+# Las capturas para las fichas se vuelven a sacar cuando hagan falta (README, paso 11)
+capturas/
 
 # Proyectos nativos: los crea "npx cap add". Cuando los tengas configurados (orientación,
 # manifiesto de privacidad, versión), borra estas dos líneas y súbelos: ver README, paso 9.

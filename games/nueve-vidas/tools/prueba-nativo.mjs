@@ -186,7 +186,7 @@ console.log('\nPrimer arranque dentro de la app');
   comprobar('lo primero que se le pide al teléfono es la lista de claves guardadas', (pedidos('Preferences')[0] || {}).metodo === 'keys', pedidos('Preferences').slice(0, 2));
   comprobar('escucha Atrás, pausa, regreso y cambio de foco', ['appStateChange', 'backButton', 'pause', 'resume'].every((e) => a.oyentes.includes(e)), a.oyentes);
   comprobar('quita la pantalla de inicio una sola vez, con el menú ya puesto', await hasta(() => pedidos('SplashScreen', 'hide').length === 1) && (await pausa(400), pedidos('SplashScreen', 'hide').length === 1), pedidos('SplashScreen'));
-  comprobar('oculta la barra de navegación', pedidos('SystemBars', 'hide').length >= 1);
+  comprobar('oculta las barras del sistema, las dos (no nombra una sola)', pedidos('SystemBars', 'hide').length >= 1 && pedidos('SystemBars', 'hide').every((l) => !l.datos || !l.datos.bar), pedidos('SystemBars'));
 }
 
 console.log('\nGuardado duradero');
@@ -247,6 +247,35 @@ let nombre = '';
   comprobar('«Nueva partida» borra también la copia nativa', await hasta(() => !telefono.prefs.has(CLAVE)) && pedidos('Preferences', 'remove').length === 1, pedidos('Preferences'));
   await recargar();
   comprobar('y al volver a abrir la app la partida borrada no resucita', (await partida()) === null && await local(page, CLAVE) === null);
+
+  // Si lo que falla es el borrado, queda anotado y también se reintenta al salir de la app.
+  const copiada = async () => telefono.prefs.has(CLAVE) && telefono.prefs.get(CLAVE) === await local(page, CLAVE);
+  await page.evaluate(() => TD.ui.action('new-game'));
+  await hasta(copiada);
+  telefono.fallar.add('Preferences.remove');
+  await page.evaluate(() => TD.ui.action('reset'));
+  await pausa(150);
+  const sigueAhi = telefono.prefs.has(CLAVE);
+  telefono.fallar.clear();
+  await page.evaluate(() => window.__telefono.avisar('pause'));
+  comprobar('si el teléfono falla al borrar, también se reintenta al salir', sigueAhi && await hasta(() => !telefono.prefs.has(CLAVE)), { sigueAhi });
+  await page.evaluate(() => window.__telefono.avisar('resume'));
+  // Pero un borrado fallido no puede llevarse por delante la partida nueva que se empezó después.
+  await page.evaluate(() => TD.ui.action('new-game'));
+  await hasta(copiada);
+  telefono.fallar.add('Preferences.remove'); telefono.demora = 200;
+  await page.evaluate(() => TD.ui.action('reset'));
+  await pausa(50);
+  await page.evaluate(() => TD.ui.action('new-game'));
+  await pausa(300);
+  telefono.fallar.clear(); telefono.demora = 0;
+  await hasta(copiada);
+  await page.evaluate(() => window.__telefono.avisar('pause'));
+  await pausa(250);
+  comprobar('y un borrado fallido no toca la partida nueva que vino después', await copiada(), { enTelefono: telefono.prefs.has(CLAVE) });
+  await page.evaluate(() => window.__telefono.avisar('resume'));
+  await page.evaluate(() => TD.ui.action('reset'));
+  await hasta(() => !telefono.prefs.has(CLAVE));
   // Los ajustes vuelven a su valor de fábrica para el resto de la prueba.
   await page.evaluate(() => { if (!TD.audio.enabled) TD.audio.toggle(); if (!TD.music.enabled) TD.music.toggle(); TD.anim.setShake(true); TD.Renderer.saveQuality('medio'); });
 }
@@ -355,11 +384,26 @@ console.log('\nPuente lento y errores');
   await listo(page);
   const tardo = Date.now() - t0;
   comprobar(`si el teléfono no contesta, el juego arranca igual a los 3 s (tardó ${tardo} ms)`, tardo > 2800 && tardo < 3650 && (await partida()) === null, tardo);
-  await pausa(1300);
-  comprobar('y lo que llega tarde no le cambia el suelo bajo los pies', await local(page, CLAVE) === null && telefono.prefs.has(CLAVE));
+  // Sin partida a la vista el jugador tocaría «Empezar» y su primer guardado pisaría la copia:
+  // en cuanto el teléfono contesta, la partida que faltaba aparece en el menú.
   telefono.demora = 0;
+  const llego = await hasta(async () => (await partida()) !== null, 6000);
+  comprobar('cuando por fin contesta, la partida que faltaba aparece en el menú', llego && await local(page, CLAVE) === telefono.prefs.get(CLAVE) && (await page.evaluate(() => TD.ui.screen)) === 'menu', await partida());
+  // En cambio, a una partida que ya está en uso no se le cambia el suelo bajo los pies.
+  const masNueva = JSON.parse(telefono.prefs.get(CLAVE));
+  const vidas = masNueva.lives;
+  masNueva.lives = vidas === 2 ? 3 : 2; masNueva.updated += 60000;
+  telefono.prefs.set(CLAVE, JSON.stringify(masNueva));
+  telefono.demora = 3300;
+  olvidar();
+  await page.reload();
+  await listo(page);
+  telefono.demora = 0;
+  await hasta(() => pedidos('Preferences', 'get').length > 0, 6000);
+  await pausa(300);
+  const enUso = await partida();
+  comprobar('con una partida ya en uso, lo que llega tarde no la cambia', !!enUso && enUso.vidas === vidas && JSON.parse(await local(page, CLAVE) || '{}').lives === vidas, enUso);
   await recargar();
-  comprobar('la copia sigue intacta: al siguiente arranque vuelve', (await partida()) !== null);
 
   // Un error antes de pintar el menú.
   const rota = await ctx.newPage();
@@ -424,6 +468,16 @@ console.log('\nAudio');
     au.unlock(); await espera(60);
     out.mudo = { otro: au.ctx !== mudo, cerrado: mudo.cerrado, creados: A.creados.length, estado: au.ctx.state };
     // 6. Oculto y trabado: no se toca nada hasta que se vea.
+    await espera(100);
+    const oculto = au.ctx;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    au.suspend();
+    oculto.trabar('interrupted');
+    au.unlock(); await espera(450);
+    out.oculto = au.ctx === oculto && !oculto.cerrado;
+    delete document.hidden;              // vuelve a verse
+    au.unlock(); await espera(450);
+    out.visible = { otro: au.ctx !== oculto, cerrado: oculto.cerrado, estado: au.ctx.state };
     return out;
   });
   comprobar('un contexto que nunca sonó no se reemplaza (el navegador espera un gesto)', r.sinGesto.creados === 1 && !r.sinGesto.cerrado, r.sinGesto);
@@ -433,6 +487,7 @@ console.log('\nAudio');
   comprobar('y pasado el plazo se cierra el contexto, se crea otro y la música vuelve a empezar', r.renace.otro && r.renace.cerrado && r.renace.creados === 2 && r.renace.estado === 'running' && r.renace.musica && r.renace.throttle === 0, r.renace);
   comprobar('los efectos suenan en el contexto nuevo', r.suenaDeNuevo === true);
   comprobar('contexto que dice sonar con el reloj quieto: se cambia al segundo toque', r.mudoAun === true && r.mudo.otro && r.mudo.cerrado && r.mudo.creados === 3 && r.mudo.estado === 'running', r);
+  comprobar('trabado con la página oculta: se deja como está; al volver a verse, se cambia', r.oculto === true && r.visible.otro && r.visible.cerrado && r.visible.estado === 'running', { oculto: r.oculto, visible: r.visible });
   await actx.close();
 
   // Con el AudioContext de verdad: el ruido toma un tramo del búfer compartido y la ganancia lo apaga.

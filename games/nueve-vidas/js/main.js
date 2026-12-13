@@ -97,6 +97,8 @@
       nat.alPausar(() => { const ui = TD.ui; if (ui.game && !ui.screen) ui.togglePause(); TD.audio.suspend(); });
       // Al volver, el sonido regresa solo: dentro de la app no hace falta esperar un toque del jugador.
       nat.alReanudar(() => TD.audio.unlock());
+      // El teléfono contestó tarde y el juego había arrancado sin partida: la que faltaba aparece ahora.
+      nat.alRestaurar(() => { const ui = TD.ui; if (ui.campaign.exists) return; ui.campaign.load(); if (ui.campaign.exists && ui.screen === 'menu') ui.showMenu(); });
       nat.listo();
     }
   }
