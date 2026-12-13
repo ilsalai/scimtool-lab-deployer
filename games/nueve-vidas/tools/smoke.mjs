@@ -142,6 +142,24 @@ try {
   try { await shot('fallo.png'); } catch (e2) { /* la página ya no responde */ }
 }
 
+// Todos los enemigos se dibujan con su equipo en los cuatro cuadros: los ladrones también con
+// botín, los ecos con cada aspecto que pudo tener el personaje, y sus vistas previas.
+const drawn = await page.evaluate(() => {
+  let n = 0;
+  const cv = document.createElement('canvas'); cv.width = 48; cv.height = 36;
+  for (const e of Object.values(TD.enemies)) {
+    const looks = e.echoTemplate ? TD.factions[e.faction].looks.map((l) => l.look) : [e.look];
+    for (const look of looks) for (const loaded of e.steals != null ? [false, true] : [false]) for (let f = 0; f < 4; f++) {
+      const s = TD.walkers.sprite(e, f, look, loaded);
+      if (!s || !s.cv || !s.bbox || s.bbox.w < 8) throw new Error(`enemigo sin sprite: ${e.id} (${look}, cuadro ${f})`);
+      n++;
+    }
+    TD.art.paintWalker(cv, e.look, e.echoTemplate ? 'eco' : e.id);
+  }
+  return n;
+});
+console.log('sprites de enemigos con equipo:', drawn);
+
 await browser.close();
 if (failure) console.log('FALLO:', failure.message);
 if (errors.length) { console.log('ERRORES:'); for (const e of errors) console.log(' -', e); }

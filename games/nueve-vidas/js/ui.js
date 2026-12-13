@@ -254,7 +254,7 @@
     paintAll(root = document) {
       for (const cv of root.querySelectorAll('canvas.avatar[data-look]')) {
         if (cv.dataset.unit && TD.towers[cv.dataset.unit]) TD.art.paintUnit(cv, TD.towers[cv.dataset.unit], Number(cv.dataset.level) || 0);
-        else if (cv.dataset.pose === 'walk') TD.art.paintWalker(cv, cv.dataset.look);
+        else if (cv.dataset.pose === 'walk') TD.art.paintWalker(cv, cv.dataset.look, cv.dataset.enemy);
         else TD.art.paintPortrait(cv, cv.dataset.look, { base: cv.dataset.base || null, bust: cv.dataset.bust === '1' });
       }
     }
@@ -354,7 +354,7 @@
         .map((t) => `<div class="unit-chip" title="${esc(t.desc)}"><canvas class="avatar" width="76" height="72" data-look="${t.look}" data-unit="${t.id}"></canvas><span>${esc(t.name)}</span></div>`).join('');
       const ids = [...new Set(lv.waves.flatMap((w) => (Array.isArray(w) ? w : w.groups).map((g) => g.enemy)))];
       const enemies = ids.map((id) => TD.enemies[id]).filter(Boolean)
-        .map((e) => `<div class="unit-chip" title="${esc(e.desc)}"><canvas class="avatar" width="76" height="72" data-look="${e.look}" data-pose="walk"></canvas><span>${esc(e.name)}</span></div>`).join('');
+        .map((e) => `<div class="unit-chip" title="${esc(e.desc)}"><canvas class="avatar" width="76" height="72" data-look="${e.look}" data-pose="walk" data-enemy="${e.id}"></canvas><span>${esc(e.name)}</span></div>`).join('');
       this.setScreen('intro', `
         <div class="kicker">${esc(lv.subtitle || '')}</div>
         <h2>${esc(lv.name)}</h2>
@@ -363,7 +363,7 @@
           <div><h4>Tus ${esc(f.unitsWord.toLowerCase())}</h4><div class="chips">${units}</div></div>
           <div><h4>Qué viene</h4><div class="chips">${enemies}</div></div>
         </div>
-        ${(() => { const echo = c.exists ? c.echoFor(lv) : null; return echo ? `<p class="echo-note"><canvas class="avatar" width="48" height="36" data-look="${echo.look}" data-pose="walk"></canvas><span>Entre ellos viene alguien que conoces: <b>el eco de ${esc(echo.name)}</b>. Fuiste tú, en otra vida.</span></p>` : ''; })()}
+        ${(() => { const echo = c.exists ? c.echoFor(lv) : null; return echo ? `<p class="echo-note"><canvas class="avatar" width="48" height="36" data-look="${echo.look}" data-pose="walk" data-enemy="eco"></canvas><span>Entre ellos viene alguien que conoces: <b>el eco de ${esc(echo.name)}</b>. Fuiste tú, en otra vida.</span></p>` : ''; })()}
         <p class="hint">${lv.waves.length} oleadas · ${c.lives} ${c.lives === 1 ? f.livesWord : f.livesPlural} en juego · empiezas con ${lv.startCans ?? 150} ${f.currency}</p>
         <div class="btn-row"><button class="btn primary big" data-action="play" data-level="${lv.id}">¡A defender!</button><button class="btn ghost" data-action="levels">Volver</button></div>`);
     }
@@ -653,8 +653,8 @@
       const prev = $('#wave-preview');
       prev.innerHTML = Object.entries(counts).map(([id, n]) => {
         const e = TD.enemies[id];
-        return `<div class="pv ${e.steals != null ? 'thief' : ''}" title="${esc(e.name)}: ${esc(e.desc)}"><canvas class="avatar" width="48" height="36" data-look="${e.look}" data-pose="walk"></canvas><b>×${n}</b></div>`;
-      }).join('') + echoes.map((x) => `<div class="pv echo" title="${esc(x.label)}: alguien que fuiste. Si cruza, te cuesta una oportunidad."><canvas class="avatar" width="48" height="36" data-look="${x.look}" data-pose="walk"></canvas><b>${esc(x.label)}</b></div>`).join('');
+        return `<div class="pv ${e.steals != null ? 'thief' : ''}" title="${esc(e.name)}: ${esc(e.desc)}"><canvas class="avatar" width="48" height="36" data-look="${e.look}" data-pose="walk" data-enemy="${id}"></canvas><b>×${n}</b></div>`;
+      }).join('') + echoes.map((x) => `<div class="pv echo" title="${esc(x.label)}: alguien que fuiste. Si cruza, te cuesta una oportunidad."><canvas class="avatar" width="48" height="36" data-look="${x.look}" data-pose="walk" data-enemy="eco"></canvas><b>${esc(x.label)}</b></div>`).join('');
       this.paintAll(prev);
       $('#wave-text').textContent = show.text || '';
       this.refreshCountdown();

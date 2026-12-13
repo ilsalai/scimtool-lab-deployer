@@ -15,11 +15,15 @@
 </head>
 <body>
 <h1>Hoja de sprites</h1>
-<p>Todos los sprites se generan por código (js/sprites.js). Aquí se ven ampliados para revisar el arte. Añade <code>?z=6</code> a la URL para cambiar el aumento.</p>
+<p>Todos los sprites se generan por código (js/sprites.js; los enemigos con su equipo, en js/walkers.js). Aquí se ven ampliados para revisar el arte. Añade <code>?z=6</code> a la URL para cambiar el aumento.</p>
 <div id="out"></div>
 <script src="../js/util.js"></script>
+<script src="../js/registry.js"></script>
+<script src="../js/data/factions.js"></script>
+<script src="../js/data/enemies.js"></script>
 <script src="../js/pixel.js"></script>
 <script src="../js/sprites.js"></script>
+<script src="../js/walkers.js"></script>
 <script>
   const Z = Number((location.search.match(/z=(\d+)/) || [])[1]) || 4;
   const S = TD.sprites, out = document.getElementById('out');
@@ -28,11 +32,11 @@
     const r = document.createElement('div'); r.className = 'row'; out.appendChild(r);
     return r;
   }
-  function show(row, px, label, dark) {
+  function show(row, px, label, dark, z = Z) {
     const b = px.bbox();
     const src = px.toCanvas();
     const cv = document.createElement('canvas');
-    cv.width = (b.w + 2) * Z; cv.height = (b.h + 2) * Z;
+    cv.width = (b.w + 2) * z; cv.height = (b.h + 2) * z;
     const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
     ctx.drawImage(src, b.x - 1, b.y - 1, b.w + 2, b.h + 2, 0, 0, cv.width, cv.height);
     const fig = document.createElement('figure'); if (dark) fig.className = 'dark';
@@ -50,6 +54,19 @@
   for (const k of cats) for (let f = 0; f < 4; f += (k === 'tabby' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
   r = section('Roedores caminando');
   for (const k of rods) for (let f = 0; f < 4; f += (k === 'mouse' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
+  // Los enemigos tal como salen al tablero: la receta está en js/data/enemies.js (art) y el dibujo en js/walkers.js.
+  r = section('Enemigos con su equipo');
+  const W = TD.walkers, foes = Object.values(TD.enemies);
+  for (const e of foes) {
+    const tag = `${e.name.split(' ').slice(0, 2).join(' ')} · ${e.art ? e.art.role : 'sin receta'}`;
+    for (let f = 0; f < 4; f++) show(r, W.build(e, f), f ? `paso ${f}` : tag, e.echoTemplate);
+    if (e.steals != null) for (const f of [0, 2]) show(r, W.build(e, f, null, true), 'con botín ' + f);
+  }
+  for (const f of [0, 1]) show(r, W.mound(TD.enemies.topo, f).px, 'topo bajo tierra ' + f);
+  r = section('Ecos: la misma alma con cada aspecto que pudo tener');
+  for (const [id, f] of [['eco-gato', 'gatos'], ['eco-roedor', 'roedores']]) for (const l of TD.factions[f].looks) show(r, W.build(TD.enemies[id], 0, l.look), 'eco · ' + l.look, true);
+  r = section('Enemigos a tamaño de juego (×2 y ×3)');
+  for (const z of [2, 3]) for (const e of foes) { show(r, W.build(e, 0), e.id, false, z); if (e.steals != null) show(r, W.build(e, 2, null, true), 'con botín', false, z); }
   r = section('Perros: los Fieles (sentados y caminando)');
   const dogs = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'dog');
   for (const k of dogs) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { mouth: true, sway: 1 }), k + ' jadea'); }

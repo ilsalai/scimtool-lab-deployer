@@ -8,8 +8,9 @@
 
   function bboxOf(spr) { return spr.bbox || (spr.bbox = spr.px.bbox()); }
 
-  /** Dibuja varias piezas (sprites con desplazamiento) centradas y con la mayor ampliación entera que quepa. */
-  function compose(canvas, parts, box) {
+  /** Dibuja varias piezas (sprites con desplazamiento) centradas y con la mayor ampliación entera que quepa.
+   *  front: si la figura no cabe ni a tamaño real, conserva los pies y la cara (recorta la cola y lo más alto). */
+  function compose(canvas, parts, box, front = false) {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
@@ -20,9 +21,14 @@
     }
     if (box) { x0 = box.x; x1 = box.x + box.w; y1 = y0 + box.h; }
     const bw = x1 - x0, bh = y1 - y0;
-    const pad = box ? 0 : 2; // un recorte (busto) llena el lienzo; una figura entera deja un píxel de aire
-    const k = Math.max(1, Math.floor(Math.min(canvas.width / (bw + pad), canvas.height / (bh + pad))));
-    const ox = Math.floor((canvas.width - bw * k) / 2), oy = Math.floor((canvas.height - bh * k) / 2);
+    const pad = box || front ? 0 : 2; // un recorte (busto) llena el lienzo; una figura entera deja un píxel de aire
+    let k = Math.max(1, Math.floor(Math.min(canvas.width / (bw + pad), canvas.height / (bh + pad))));
+    // Los grandes (jefes, tanques) solo caben a tamaño real y quedan diminutos junto al resto: en las fichas
+    // amplias se dibujan al doble aunque pierdan la punta de la cola. En el panel de oleada todos van a ×1.
+    if (front && k === 1 && canvas.width >= 64 && bw * 2 <= canvas.width * 1.17 && bh * 2 <= canvas.height * 1.17) k = 2;
+    let ox = Math.floor((canvas.width - bw * k) / 2), oy = Math.floor((canvas.height - bh * k) / 2);
+    if (front && ox < 0) ox = canvas.width - bw * k;   // mira a la derecha: se conserva la cara
+    if (front && oy < 0) oy = canvas.height - bh * k;  // y los pies
     for (const p of parts) {
       ctx.drawImage(p.spr.cv, 0, 0, p.spr.w, p.spr.h, ox + (p.x - p.spr.ox - x0) * k, oy + (p.y - p.spr.oy - y0) * k, p.spr.w * k, p.spr.h * k);
     }
@@ -45,9 +51,17 @@
     compose(canvas, [{ spr: b, x: 0, y: 0 }, { spr: unit, x: b.seatX, y: b.seatY }], null);
   }
 
-  /** Especie caminando de perfil (vista previa de enemigos). */
-  function paintWalker(canvas, look) {
-    compose(canvas, [{ spr: SPR.walkSprite(look, 0), x: 0, y: 0 }], null);
+  /** Enemigo caminando de perfil, con su equipo (panel de oleada, presentación del nivel).
+   *  enemy: id del enemigo; 'eco' elige la plantilla de eco que corresponde a la especie de `look`. */
+  function paintWalker(canvas, look, enemy) {
+    const all = TD.enemies || {};
+    let def = enemy ? all[enemy] : null;
+    if (enemy === 'eco') {
+      const side = (SPR.SPECIES[look] || {}).kind === 'cat' ? 'gatos' : 'roedores';
+      def = Object.values(all).find((e) => e.echoTemplate && e.faction === side) || null;
+    }
+    const spr = def && TD.walkers ? TD.walkers.sprite(def, 0, look || def.look, false) : SPR.walkSprite(look, 0);
+    compose(canvas, [{ spr, x: 0, y: 0 }], null, true);
   }
 
   TD.art = { SPECIES: SPR.SPECIES, paintPortrait, paintUnit, paintWalker };

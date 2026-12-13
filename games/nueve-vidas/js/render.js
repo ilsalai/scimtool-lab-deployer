@@ -523,12 +523,10 @@
       const face = e._face || 1;
       if (e.hidden && e.def.hide.style === 'burrow') {
         const f = Math.floor(this.t * 8) % 2;
-        return { spr: SPR.get(`mound|${f}`, () => SPR.mound(f)), flip: false, mound: true };
+        return { spr: TD.walkers.mound(e.def, f), flip: false, mound: true };
       }
       const frame = Math.floor((e.walked != null ? e.walked : e.dist) / (TILE * 0.2)) % 4;
-      let look = e.look || e.def.look;
-      if (e.carried > 0 && SPR.SPECIES[look + '_loot']) look += '_loot';
-      return { spr: SPR.walkSprite(look, frame), flip: face < 0 };
+      return { spr: TD.walkers.sprite(e.def, frame, e.look, e.carried > 0), flip: face < 0 };
     }
 
     drawEnemy(ctx, e, t) {

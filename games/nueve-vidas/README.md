@@ -73,6 +73,7 @@ games/nueve-vidas/
 │   ├── pixel.js            motor de pixel art: rampas de color, formas sombreadas, contorno, ruido
 │   ├── sprites.js          especies (sentadas y caminando), asientos, proyectiles y escenario
 │   ├── poses.js            las unidades en el tablero: postura, equipo y mejoras que se ven
+│   ├── walkers.js          los enemigos en marcha con su equipo (receta `art` de cada enemigo)
 │   ├── terrain.js          temas visuales y pintor de terreno píxel a píxel, con margen decorativo
 │   ├── art.js              retratos de sprites para la interfaz
 │   ├── render.js           renderizador HD-2D: sombras, luz, brillos, partículas, desenfoque
@@ -161,6 +162,8 @@ desbloquean todos los niveles y aparece un botón para cambiar de bando.
 
 - **Enemigos**: `js/data/enemies.js`. Campos documentados en el encabezado. `hide` lo oculta por
   ratos; `summon` invoca refuerzos; `steals` lo vuelve ladrón; `boss` y `lastWords` hacen un jefe.
+  `art` dice cómo va vestido (casco, pica, bufanda, saco...): las piezas se dibujan en
+  `js/walkers.js` y se revisan en la sección «Enemigos con su equipo» de `tools/sprites.html`.
 - **Unidades**: `js/data/towers.js`. Cuatro tipos de ataque (`projectile`, `lob`, `melee`, `pulse`),
   tres niveles de mejora y un `role`. La receta `art` dice cómo se ve en el tablero: la postura
   (`pose`), el equipo (`gear`: honda, garras, megáfono, catapulta, cerbatana…) y los adornos que

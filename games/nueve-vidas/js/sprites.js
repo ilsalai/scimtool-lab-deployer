@@ -271,42 +271,79 @@
   }
 
   /* --------------------------------------------- caminando, de perfil */
-  /** frame: 0..3 (ciclo de pasos). Mira hacia la derecha; el renderizador lo voltea. */
-  function walk(look, frame = 0) {
+  /** frame: 0..3 (ciclo de pasos). Mira hacia la derecha; el renderizador lo voltea.
+   *  o es opcional y lo usa js/walkers.js para vestir a los enemigos:
+   *    pose    { gallop, low, stretch, squash, headDx, headDy, earBack, tail: 'stream' | 'low' }
+   *    bare    no dibuja la corona, la capa ni el saco de la especie (los pone el equipo)
+   *    noEars, noWhiskers
+   *    back, body, head, front, after   funciones (p, G) que dibujan el equipo en cada capa:
+   *            detrás de todo, sobre el cuerpo, sobre la cabeza, encima de todo y después del
+   *            contorno. G es la geometría de este cuadro (centros, radios, vaivén). */
+  function walk(look, frame = 0, o = null) {
     const sp = SPECIES[look] || SPECIES.mouse;
-    return sp.kind === 'cat' ? walkCat(sp, frame) : sp.kind === 'dog' ? walkDog(sp, frame) : walkRodent(sp, frame);
+    if (sp.kind === 'dog') return walkDog(sp, frame);
+    return sp.kind === 'cat' ? walkCat(sp, frame, o || PLAIN) : walkRodent(sp, frame, o || PLAIN);
   }
+  const PLAIN = {}, NO_POSE = {};
 
   // Desplazamiento de cada pata por cuadro: [delantera cercana, trasera cercana, delantera lejana, trasera lejana]
   const GAIT = [[2, -2, -2, 2], [0, 0, 0, 0], [-2, 2, 2, -2], [0, 0, 0, 0]];
+  // Galope: estirado en el aire, recogiendo, patas juntas bajo el cuerpo, soltando.
+  const GALLOP = [[5, -5, 3, -4], [2, -2, 1, -1], [-3, 3, -2, 2], [0, 1, 1, 0]];
+  const GALLOP_BOB = [-1, 0, 1, 0];
 
-  function walkCat(sp, fr) {
-    const k = sp.size || 1, R = Math.round;
+  /** Pata de la cadera (xTop) al pie (xFoot). Con los dos iguales es una columna recta. */
+  function leg(p, xTop, xFoot, yTop, h, w, col) {
+    for (let j = 0; j < h; j++) p.rect(Math.round(xTop + (xFoot - xTop) * (h > 1 ? j / (h - 1) : 0)), yTop + j, w, 1, col);
+  }
+  /** Punto de una Bézier cuadrática. */
+  const bez = (x0, y0, cx, cy, x1, y1, t) => { const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; };
+
+  function walkCat(sp, fr, o) {
+    const k = sp.size || 1, R = Math.round, P = o.pose || NO_POSE;
     const p = new Px(96, 72).origin(48, 62);
     const fur = ramp(hex(sp.fur)), dark = hex(sp.fur2), darkR = ramp(dark), belly = ramp(hex(sp.belly));
     const pts = sp.pattern === 'points';
-    const g = GAIT[fr], bob = fr % 2 ? 1 : 0, wag = fr < 2 ? -1 : 1;
-    const legH = 4.6 * k, by = -legH - 4 * k + bob;             // centro del cuerpo
-    const bl = 8.2 * k, bh = (sp.fluffy ? 5.6 : 4.6) * k;
-    const hx = 8.6 * k, hy = by - 3.6 * k;
+    const g = (P.gallop ? GALLOP : GAIT)[fr], bob = P.gallop ? GALLOP_BOB[fr] : fr % 2 ? 1 : 0, wag = fr < 2 ? -1 : 1;
+    const hip = P.gallop ? 0.3 : 1;                               // al galope la cadera casi no se mueve: la pata se estira
+    const legH = (4.6 - (P.low || 0)) * k, by = -legH - 4 * k + bob;             // centro del cuerpo
+    const bl = 8.2 * k * (P.stretch || 1), bh = (sp.fluffy ? 5.6 : 4.6) * k * (P.squash || 1);
+    const hx = 8.6 * k * (P.stretch || 1) + (P.headDx || 0) * k, hy = by - 3.6 * k + (P.headDy || 0) * k;
+    const eb = (P.earBack || 0) * k, ed = eb * 0.5;               // orejas echadas hacia atrás
     const legNear = sp.pattern === 'tux' ? belly : pts ? darkR : fur;
     const legFar = ramp(pts ? tone(dark, -0.2) : fur.d2);
     const tailCol = pts ? darkR : fur;
+    const ex = R(hx + 1.8 * k), ey = R(hy - 1.2 * k);
+    // cola: en alto al paso, tendida a la carrera, baja al acecho
+    const tw = sp.fluffy ? 1.7 : 1;
+    const T = sp.shortTail ? null
+      : P.tail === 'stream' ? [-bl + 1, by - 1 * k, -bl - 5 * k, by - 3.6 * k + wag, -bl - 9.6 * k, by - 1.6 * k - wag]
+      : P.tail === 'low' ? [-bl + 1, by - 1 * k, -bl - 5 * k, by + 3 * k, -bl - 8.6 * k, by + 0.4 * k - wag]
+      : [-bl + 1, by - 1 * k, -bl - 5 * k, by - 2 * k + wag, -bl - 5.5 * k, by - 9 * k - wag];
+    const G = {
+      p, sp, k, fr, cat: true, g, bob, wag, by, bl, bh, hx, hy, hrx: 4.9 * k, hry: 4.3 * k, legH, fur, dark: darkR, belly,
+      eye: [ex, ey], nose: [R(hx + 4.9 * k) - 1, R(hy + 0.8 * k)], ear: [hx - 1.6 * k - eb, hy - 7.8 * k + ed],
+      tailTip: T ? [T[4], T[5]] : [-bl - 2.4 * k, by - 2 * k], tailAt: T ? (t) => bez(...T, t) : null,
+    };
+    if (o.back) o.back(p, G);
 
-    if (sp.cape) {
+    if (sp.cape && !o.bare) {
       const cape = ramp(hex(sp.cape));
       p.poly([[4 * k, by - bh - 1], [-9 * k, by - bh], [-15 * k - wag, by + bh + 2], [-2 * k, by + bh]], cape.m);
       p.poly([[-15 * k - wag, by + bh], [-2 * k, by + bh - 1], [-2 * k, by + bh + 1], [-15 * k - wag, by + bh + 2]], GOLD);
     }
     // patas lejanas
-    p.rect(R(4.6 * k + g[2]), R(by + 1), Math.max(2, R(1.9 * k)), R(-by - 1), legFar.m);
-    p.rect(R(-6 * k + g[3]), R(by + 1), Math.max(2, R(1.9 * k)), R(-by - 1), legFar.m);
+    const fw = Math.max(2, R(1.9 * k));
+    leg(p, R(4.6 * k + g[2] * hip), R(4.6 * k + g[2]), R(by + 1), R(-by - 1), fw, legFar.m);
+    leg(p, R(-6 * k + g[3] * hip), R(-6 * k + g[3]), R(by + 1), R(-by - 1), fw, legFar.m);
     // cola
     if (sp.shortTail) p.ellipse(-bl - 0.5 * k, by - 1.5 * k, 2.2 * k, 2 * k, tailCol);
     else {
-      const w = sp.fluffy ? 1.7 : 1;
-      p.curve(-bl + 1, by - 1 * k, -bl - 5 * k, by - 2 * k + wag, -bl - 5.5 * k, by - 9 * k - wag, 1.7 * k * w, 1.2 * k * w, tailCol);
-      if (sp.pattern === 'tabby' || sp.pattern === 'mask') { p.ellipse(-bl - 4.4 * k, by - 3.4 * k, 2.2 * k * w, 1, dark, { over: true }); p.ellipse(-bl - 5.4 * k, by - 6.6 * k - wag, 2 * k * w, 1, dark, { over: true }); }
+      p.curve(T[0], T[1], T[2], T[3], T[4], T[5], 1.7 * k * tw, 1.2 * k * tw, tailCol);
+      if (sp.pattern === 'tabby' || sp.pattern === 'mask') {
+        if (P.tail) for (const t of [0.5, 0.82]) { const q = bez(...T, t); p.ellipse(q[0], q[1], 1, 2.2 * k * tw, dark, { over: true }); }
+        else { p.ellipse(-bl - 4.4 * k, by - 3.4 * k, 2.2 * k * tw, 1, dark, { over: true }); p.ellipse(-bl - 5.4 * k, by - 6.6 * k - wag, 2 * k * tw, 1, dark, { over: true }); }
+      }
     }
     // cuerpo
     p.ellipse(0, by, bl, bh, fur);
@@ -318,16 +355,19 @@
     if (sp.pattern === 'tux' || sp.pattern === 'plain' || sp.pattern === 'tabby' || sp.pattern === 'calico') p.ellipse(1 * k, by + bh * 0.72, bl * 0.72, bh * 0.36, belly.m, { over: true });
     // patas cercanas
     const lw = Math.max(2, R(2.1 * k));
-    p.rect(R(5.2 * k + g[0]), R(by + 1), lw, R(-by - 1), legNear.m); p.rect(R(5.2 * k + g[0]), -2, lw + 1, 2, legNear.l1);
-    p.rect(R(-5.2 * k + g[1]), R(by + 1), lw, R(-by - 1), legNear.m); p.rect(R(-5.2 * k + g[1]), -2, lw + 1, 2, legNear.l1);
+    leg(p, R(5.2 * k + g[0] * hip), R(5.2 * k + g[0]), R(by + 1), R(-by - 1), lw, legNear.m); p.rect(R(5.2 * k + g[0]), -2, lw + 1, 2, legNear.l1);
+    leg(p, R(-5.2 * k + g[1] * hip), R(-5.2 * k + g[1]), R(by + 1), R(-by - 1), lw, legNear.m); p.rect(R(-5.2 * k + g[1]), -2, lw + 1, 2, legNear.l1);
+    if (o.body) o.body(p, G);
     // orejas
     const earCol = pts ? dark : fur.m;
-    p.poly([[hx + 0.6 * k, hy - 2.6 * k], [hx + 2.6 * k, hy - 7.6 * k], [hx + 4 * k, hy - 2.4 * k]], pts ? tone(dark, -0.2) : fur.d1);
+    if (!o.noEars) p.poly([[hx + 0.6 * k, hy - 2.6 * k], [hx + 2.6 * k - eb, hy - 7.6 * k + ed], [hx + 4 * k, hy - 2.4 * k]], pts ? tone(dark, -0.2) : fur.d1);
     // cabeza
     p.ellipse(hx, hy, 4.9 * k, 4.3 * k, fur, { sep: true });
-    p.poly([[hx - 3.4 * k, hy - 2 * k], [hx - 1.6 * k, hy - 7.8 * k], [hx + 1.4 * k, hy - 3 * k]], earCol);
-    p.poly([[hx - 2.2 * k, hy - 3 * k], [hx - 1.5 * k, hy - 6 * k], [hx + 0.2 * k, hy - 3.4 * k]], PINK);
-    if (sp.tufts) p.line(hx - 1.6 * k, hy - 7.8 * k, hx - 2.4 * k, hy - 10 * k, dark);
+    if (!o.noEars) {
+      p.poly([[hx - 3.4 * k, hy - 2 * k], [hx - 1.6 * k - eb, hy - 7.8 * k + ed], [hx + 1.4 * k, hy - 3 * k]], earCol);
+      p.poly([[hx - 2.2 * k, hy - 3 * k], [hx - 1.5 * k - eb * 0.8, hy - 6 * k + ed * 0.8], [hx + 0.2 * k, hy - 3.4 * k]], PINK);
+      if (sp.tufts) p.line(hx - 1.6 * k - eb, hy - 7.8 * k + ed, hx - 2.4 * k - eb * 1.3, hy - 10 * k + ed * 1.6, dark);
+    }
     if (sp.ruff) p.poly([[hx - 2 * k, hy + 1 * k], [hx - 1 * k, hy + 5.6 * k], [hx + 2 * k, hy + 3 * k]], belly.m);
     if (sp.pattern === 'tabby') { p.line(hx - 1 * k, hy - 3.6 * k, hx + 0.6 * k, hy - 2.4 * k, dark, true); p.line(hx - 2.6 * k, hy + 0.6 * k, hx - 1 * k, hy + 0.6 * k, dark, true); }
     if (pts) p.ellipse(hx + 2.4 * k, hy + 0.8 * k, 3 * k, 3 * k, darkR, { over: true, hi: 0.8 });
@@ -336,39 +376,64 @@
     // hocico, nariz, ojo
     if (!pts) p.ellipse(hx + 3.4 * k, hy + 1.6 * k, 2 * k, 1.6 * k, belly.l1, { over: true });
     p.set(R(hx + 4.9 * k) - 1, R(hy + 0.8 * k), PINK);
-    const ex = R(hx + 1.8 * k), ey = R(hy - 1.2 * k);
     p.set(ex, ey, hex(sp.eye)); p.set(ex + 1, ey, DARK); p.set(ex, ey + 1, tone(hex(sp.eye), -0.2)); p.set(ex + 1, ey + 1, DARK);
-    if (sp.crown) crown(p, R(hx), R(hy - 4 * k), R(2.6 * k));
-    if (sp.sack) { const sack = ramp(hex('#b89a6a')); p.ellipse(-2 * k, by - bh - 2 * k, 4 * k, 3.4 * k, sack, { sep: true }); p.rect(R(-1 * k), R(by - bh - 5.6 * k), 2, 2, tone(sack.m, -0.4)); }
+    if (o.head) o.head(p, G);
+    if (sp.crown && !o.bare) crown(p, R(hx), R(hy - 4 * k), R(2.6 * k));
+    if (sp.sack && !o.bare) { const sack = ramp(hex('#b89a6a')); p.ellipse(-2 * k, by - bh - 2 * k, 4 * k, 3.4 * k, sack, { sep: true }); p.rect(R(-1 * k), R(by - bh - 5.6 * k), 2, 2, tone(sack.m, -0.4)); }
+    if (o.front) o.front(p, G);
     p.outline();
-    const wx = R(hx + 4.9 * k), wy = R(hy + 1.6 * k);
-    p.set(wx + 1, wy, WHISKER); p.set(wx + 2, wy - 1, WHISKER); p.set(wx + 1, wy + 1, WHISKER); p.set(wx + 2, wy + 2, WHISKER);
+    if (!o.noWhiskers) {
+      const wx = R(hx + 4.9 * k), wy = R(hy + 1.6 * k);
+      p.set(wx + 1, wy, WHISKER); p.set(wx + 2, wy - 1, WHISKER); p.set(wx + 1, wy + 1, WHISKER); p.set(wx + 2, wy + 2, WHISKER);
+    }
+    if (o.after) o.after(p, G);
     return p;
   }
 
-  function walkRodent(sp, fr) {
-    const k = sp.size || 1, R = Math.round;
+  function walkRodent(sp, fr, o) {
+    const k = sp.size || 1, R = Math.round, P = o.pose || NO_POSE;
     const p = new Px(96, 72).origin(48, 62);
     const fur = ramp(hex(sp.fur)), dark = hex(sp.fur2), belly = ramp(hex(sp.belly));
     const flesh = ramp(hex(FLESH));
-    const g = GAIT[fr], bob = fr % 2 ? 1 : 0, wag = fr < 2 ? -1 : 1;
-    const legH = (sp.blunt ? 3.4 : 2.4) * k;
-    const bl = (sp.blunt ? 8 : sp.chubby ? 7 : 6.4) * k, bh = (sp.blunt ? 5 : sp.chubby ? 4.6 : 4) * k;
+    const g = (P.gallop ? GALLOP : GAIT)[fr], bob = P.gallop ? GALLOP_BOB[fr] : fr % 2 ? 1 : 0, wag = fr < 2 ? -1 : 1;
+    const hip = P.gallop ? 0.3 : 1;
+    const legH = ((sp.blunt ? 3.4 : 2.4) - (P.low || 0)) * k;
+    const bl = (sp.blunt ? 8 : sp.chubby ? 7 : 6.4) * k * (P.stretch || 1), bh = (sp.blunt ? 5 : sp.chubby ? 4.6 : 4) * k * (P.squash || 1);
     const by = -legH - bh + 1 + bob;
-    const hx = bl * 0.92, hy = by - (sp.blunt ? 1.6 : 0.4) * k;
+    const hx = bl * 0.92 + (P.headDx || 0) * k, hy = by - (sp.blunt ? 1.6 : 0.4) * k + (P.headDy || 0) * k;
+    const eb = (P.earBack || 0) * k;
     const farLeg = fur.d2;
+    const tipX = R(hx + (sp.blunt ? 5.2 : 6.2) * k) - 1;
+    const ex = R(hx + 1 * k), ey = R(hy - 1 * k);
+    const stream = P.tail === 'stream' && sp.tail === 'bushy';
+    // colas finas: se dibujan después del contorno
+    const T = sp.tail === 'thin' ? [-bl + 1, by + 1 * k, -bl - 5 * k, by + 2 * k + wag * 1.5, -bl - 9 * k, by - 1 * k - wag * 1.5]
+      : sp.tail === 'tuft' ? [-bl + 1, by, -bl - 6 * k, by + 1 * k + wag, -bl - 9 * k, by - 6 * k - wag] : null;
+    const G = {
+      p, sp, k, fr, cat: false, g, bob, wag, by, bl, bh, hx, hy, hrx: (sp.blunt ? 5.2 : 4.2) * k, hry: (sp.blunt ? 4.2 : 3.5) * k, legH, fur, dark: ramp(dark), belly,
+      eye: [ex, ey], nose: [tipX, R(hy + 0.6 * k)], ear: [hx - 1.6 * k - eb, hy - (sp.ear === 'tuft' ? 7 : sp.ear === 'tall' ? 10 : 6) * k],
+      tailTip: T ? [T[4], T[5]] : stream ? [-bl - 11 * k, by - 3 * k + wag] : sp.tail === 'bushy' ? [-bl + 0.6 * k + wag, by - 15 * k] : [-bl - 1.6 * k, by],
+      tailAt: T ? (t) => bez(...T, t) : null,
+    };
+    if (o.back) o.back(p, G);
 
-    if (sp.cape) {
+    if (sp.cape && !o.bare) {
       const cape = ramp(hex(sp.cape));
       p.poly([[3 * k, by - bh - 1], [-7 * k, by - bh], [-13 * k - wag, by + bh + 1], [-2 * k, by + bh - 1]], cape.m);
       p.poly([[-13 * k - wag, by + bh - 1], [-2 * k, by + bh - 2], [-2 * k, by + bh], [-13 * k - wag, by + bh + 1]], GOLD);
     }
     // patas lejanas
-    const lw = Math.max(2, R(1.7 * k));
-    p.rect(R(3.6 * k + g[2]), R(by + bh - 2), lw, R(-(by + bh - 2)), farLeg);
-    p.rect(R(-4.6 * k + g[3]), R(by + bh - 2), lw, R(-(by + bh - 2)), farLeg);
+    const lw = Math.max(2, R(1.7 * k)), ly = R(by + bh - 2), lh = R(-(by + bh - 2));
+    leg(p, R(3.6 * k + g[2] * hip), R(3.6 * k + g[2]), ly, lh, lw, farLeg);
+    leg(p, R(-4.6 * k + g[3] * hip), R(-4.6 * k + g[3]), ly, lh, lw, farLeg);
     // cola
-    if (sp.tail === 'bushy') {
+    if (stream) { // a la carrera va tendida hacia atrás
+      p.ellipse(-bl - 1.2 * k, by - 0.8 * k, 3.2 * k, 2.8 * k, fur);
+      p.ellipse(-bl - 5 * k, by - 2 * k + wag * 0.5, 3.8 * k, 3.2 * k, fur);
+      p.ellipse(-bl - 8.8 * k, by - 3 * k + wag, 3.2 * k, 2.6 * k, fur);
+      p.ellipse(-bl - 5.6 * k, by - 1.6 * k + wag * 0.5, 3.2 * k, 1.1 * k, sp.stripes ? dark : belly.m, { over: true });
+      p.ellipse(-bl - 9.6 * k, by - 2.8 * k + wag, 1.6 * k, 1.3 * k, belly.m, { over: true });
+    } else if (sp.tail === 'bushy') {
       p.ellipse(-bl - 1 * k, by - 2 * k, 3.4 * k, 3.6 * k, fur);
       p.ellipse(-bl - 2.6 * k + wag * 0.5, by - 7.6 * k, 3.8 * k, 4.4 * k, fur);
       p.ellipse(-bl + 0.6 * k + wag, by - 12.4 * k, 3.6 * k, 3.4 * k, fur);
@@ -393,8 +458,9 @@
     p.ellipse(0.6 * k, by + bh * 0.7, bl * 0.7, bh * 0.36, belly.m, { over: true });
     if (sp.chubby) p.ellipse(-1 * k, by - bh * 0.5, bl * 0.7, bh * 0.4, dark, { over: true });
     // patas cercanas
-    p.rect(R(4.2 * k + g[0]), R(by + bh - 2), lw, R(-(by + bh - 2)), fur.d1); p.rect(R(4.2 * k + g[0]), -1, lw + 1, 1, flesh.m);
-    p.rect(R(-4 * k + g[1]), R(by + bh - 2), lw, R(-(by + bh - 2)), fur.d1); p.rect(R(-4 * k + g[1]), -1, lw + 1, 1, flesh.m);
+    leg(p, R(4.2 * k + g[0] * hip), R(4.2 * k + g[0]), ly, lh, lw, fur.d1); p.rect(R(4.2 * k + g[0]), -1, lw + 1, 1, flesh.m);
+    leg(p, R(-4 * k + g[1] * hip), R(-4 * k + g[1]), ly, lh, lw, fur.d1); p.rect(R(-4 * k + g[1]), -1, lw + 1, 1, flesh.m);
+    if (o.body) o.body(p, G);
     // cabeza
     if (sp.blunt) {
       p.ellipse(hx, hy, 5.2 * k, 4.2 * k, fur, { sep: true });
@@ -408,24 +474,25 @@
     if (sp.cheeks) p.ellipse(hx + 0.6 * k, hy + 1.8 * k, 2.8 * k, 2.2 * k, belly, { sep: true });
     if (sp.stripes) { p.line(hx - 2 * k, hy - 2 * k, hx + 3 * k, hy - 0.6 * k, dark, true); p.line(hx - 2 * k, hy - 1 * k, hx + 3 * k, hy + 0.4 * k, belly.m, true); }
     // oreja
-    if (sp.ear === 'round') { const er = 2.6 * k * (sp.earSize || 1); p.ellipse(hx - 1.6 * k, hy - 3.4 * k, er, er, fur, { sep: true }); p.ellipse(hx - 1.4 * k, hy - 3.2 * k, er * 0.5, er * 0.55, PINK, { over: true }); }
+    if (o.noEars) { /* la tapa el casco */ }
+    else if (sp.ear === 'round') { const er = 2.6 * k * (sp.earSize || 1); p.ellipse(hx - 1.6 * k - eb, hy - 3.4 * k, er, er, fur, { sep: true }); p.ellipse(hx - 1.4 * k - eb, hy - 3.2 * k, er * 0.5, er * 0.55, PINK, { over: true }); }
     else if (sp.ear === 'tall') { p.ellipse(hx - 1.6 * k, hy - 6 * k, 1.8 * k, 4.4 * k, fur, { sep: true }); p.ellipse(hx - 1.4 * k, hy - 5.6 * k, 0.8 * k, 3 * k, PINK, { over: true }); }
     else if (sp.ear === 'small') p.ellipse(hx - 1.6 * k, hy - 3.2 * k, 1.4 * k, 1.4 * k, fur.d1, { sep: true });
-    else if (sp.ear === 'tuft') { p.poly([[hx - 3 * k, hy - 2 * k], [hx - 1.4 * k, hy - 7 * k], [hx + 0.6 * k, hy - 2.6 * k]], fur.m); p.line(hx - 1.4 * k, hy - 7 * k, hx - 2 * k, hy - 8.6 * k, dark); }
+    else if (sp.ear === 'tuft') { p.poly([[hx - 3 * k, hy - 2 * k], [hx - 1.4 * k - eb, hy - 7 * k + eb * 0.5], [hx + 0.6 * k, hy - 2.6 * k]], fur.m); p.line(hx - 1.4 * k - eb, hy - 7 * k + eb * 0.5, hx - 2 * k - eb * 1.3, hy - 8.6 * k + eb * 0.8, dark); }
     // nariz, ojo, dientes, garras
-    const tipX = R(hx + (sp.blunt ? 5.2 : 6.2) * k) - 1;
     if (!sp.blunt) p.set(tipX, R(hy + 0.6 * k), hex(sp.nose || '#eb8a9a'));
     if (sp.claws) { p.rect(tipX - 1, R(hy), 2, 2, hex(sp.nose)); const cl = ramp(hex('#e3b3b0')); p.ellipse(hx + 2.4 * k + g[0] * 0.5, -1.4, 2.6 * k, 1.5, cl, { sep: true }); }
-    const ex = R(hx + 1 * k), ey = R(hy - 1 * k);
     if (sp.claws) p.set(ex, ey, DARK);
     else { p.set(ex, ey, hex(sp.eye)); p.set(ex + 1, ey, hex(sp.eye)); p.set(ex, ey + 1, hex(sp.eye)); p.set(ex + 1, ey + 1, hex(sp.eye)); p.set(ex, ey, WHITE); }
     if (sp.teeth) p.set(tipX - 1, R(hy + 2.4 * k), WHITE);
-    if (sp.crown) crown(p, R(hx - 0.4 * k), R(hy - 3.6 * k), R(2.4 * k));
-    if (sp.sack) { const sack = ramp(hex('#b89a6a')); p.ellipse(-1.6 * k, by - bh - 1.8 * k, 3.8 * k, 3.2 * k, sack, { sep: true }); p.rect(R(-0.6 * k), R(by - bh - 5.2 * k), 2, 2, tone(sack.m, -0.4)); }
+    if (o.head) o.head(p, G);
+    if (sp.crown && !o.bare) crown(p, R(hx - 0.4 * k), R(hy - 3.6 * k), R(2.4 * k));
+    if (sp.sack && !o.bare) { const sack = ramp(hex('#b89a6a')); p.ellipse(-1.6 * k, by - bh - 1.8 * k, 3.8 * k, 3.2 * k, sack, { sep: true }); p.rect(R(-0.6 * k), R(by - bh - 5.2 * k), 2, 2, tone(sack.m, -0.4)); }
+    if (o.front) o.front(p, G);
     p.outline();
-    if (sp.tail === 'thin') thinTail(p, -bl + 1, by + 1 * k, -bl - 5 * k, by + 2 * k + wag * 1.5, -bl - 9 * k, by - 1 * k - wag * 1.5);
-    if (sp.tail === 'tuft') thinTail(p, -bl + 1, by, -bl - 6 * k, by + 1 * k + wag, -bl - 9 * k, by - 6 * k - wag);
-    p.set(tipX + 2, R(hy + 0.6 * k) - 1, WHISKER); p.set(tipX + 2, R(hy + 0.6 * k) + 1, WHISKER);
+    if (T) thinTail(p, ...T);
+    if (!o.noWhiskers) { p.set(tipX + 2, R(hy + 0.6 * k) - 1, WHISKER); p.set(tipX + 2, R(hy + 0.6 * k) + 1, WHISKER); }
+    if (o.after) o.after(p, G);
     return p;
   }
 
