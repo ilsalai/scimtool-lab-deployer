@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Nueve Vidas</title>
   <meta name="description" content="Tower defense de gatos y roedores en una tierra que evolucionó sin humanos. Nueve vidas, dos bandos, una Rueda.">
   <meta name="theme-color" content="#15201a">
@@ -12,7 +12,7 @@
 <div id="app" class="faction-gatos">
   <header id="hud">
     <div class="hud-left">
-      <button id="btn-menu" class="btn ghost small" title="Menú / pausa (Esc)">☰ Menú</button>
+      <button id="btn-menu" class="btn ghost small" title="Menú / pausa (Esc)" aria-label="Menú">☰<span class="lbl"> Menú</span></button>
       <div class="char-chip">
         <canvas id="hud-avatar" width="48" height="48"></canvas>
         <div>
@@ -29,7 +29,7 @@
       </div>
     </div>
     <div class="hud-right">
-      <button id="btn-pause" class="btn ghost small" title="Pausa (P)">❚❚</button>
+      <button id="btn-pause" class="btn ghost small" title="Pausa (P)" aria-label="Pausa">❚❚</button>
       <div class="speed" id="speed" title="Velocidad (+ / −)">
         <button data-speed="1" class="active">×1</button>
         <button data-speed="2">×2</button>
@@ -49,7 +49,7 @@
       <section class="panel" id="shop">
         <h3 id="shop-title">Gatos</h3>
         <div id="shop-cards" class="cards"></div>
-        <p class="hint">Elige una unidad y toca una casilla libre junto al camino. Para cancelar: clic derecho, Esc o tocar de nuevo la tarjeta. En pantalla táctil, el primer toque muestra el alcance y el segundo coloca.</p>
+        <p class="hint" id="shop-hint">Elige una unidad y toca una casilla libre junto al camino. Para cancelar: clic derecho, Esc o tocar de nuevo la tarjeta.</p>
       </section>
 
       <section class="panel hidden" id="tower-panel">
@@ -85,6 +85,7 @@
   </main>
 
   <div id="overlay" class="overlay hidden"></div>
+  <div id="rotate" aria-hidden="true"><div><svg viewBox="0 0 64 64" width="72" height="72"><rect x="20" y="6" width="24" height="42" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M8 40a24 24 0 0 0 24 18" fill="none" stroke="currentColor" stroke-width="4"/><path d="M26 58l6 0 -4 -6" fill="currentColor"/></svg><p>Gira el teléfono para jugar</p></div></div>
 </div>
 
 <!-- Núcleo -->

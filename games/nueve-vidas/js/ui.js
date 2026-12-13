@@ -4,6 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   const ICONS = {
     paw: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="8.5" r="2.3"/><circle cx="11" cy="5.5" r="2.3"/><circle cx="16" cy="6.5" r="2.3"/><circle cx="19.5" cy="11" r="2.1"/><path d="M12.5 10.5c-3.6 0-6.8 3.3-6.8 6.2 0 1.9 1.5 3.3 3.4 3.3 1.2 0 2.1-.6 3.4-.6s2.2.6 3.4.6c1.9 0 3.4-1.4 3.4-3.3 0-2.9-3.2-6.2-6.8-6.2z"/></svg>',
@@ -85,14 +86,22 @@
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
       document.addEventListener('pointerdown', () => TD.audio.unlock(), { capture: true });
       window.addEventListener('resize', () => this.fitCanvas());
+      // Si el juego queda oculto (otra app, pantalla bloqueada, otra pestaña): pausa y silencio.
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) return;
+        if (this.game && !this.game.finished && !this.screen) this.showPause();
+        TD.audio.suspend();
+      });
       document.addEventListener('keydown', (e) => this.onKey(e));
       // Otra pestaña guardó la campaña: se relee para no pisar sus cambios con una copia vieja.
       window.addEventListener('storage', (e) => {
         if (e.key !== TD.Campaign.KEY) return;
+        const before = this.campaign.identity;
         this.campaign.load();
-        if (this.game && !this.game.finished && this.campaign.exists) {
-          this.game.lives = Math.min(this.game.lives, this.campaign.lives);
-        } else if (this.screen === 'menu') this.showMenu();
+        // Otra pestaña giró la Rueda, empezó de cero o borró la partida: lo abierto aquí ya no vale.
+        if (this.campaign.identity !== before) { this.dropGame(); this.showMenu(); return; }
+        if (this.game && !this.game.finished) this.game.lives = Math.min(this.game.lives, this.campaign.lives);
+        else if (this.screen === 'menu') this.showMenu();
         else if (this.screen === 'levels') this.showLevels();
       });
 
@@ -120,7 +129,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return; // atajos del navegador (zoom, pestañas, imprimir)
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
       const k = e.key;
-      if (k === 'm' || k === 'M') { this.refreshSoundButton(TD.audio.toggle()); return; }
+      if (k === 'm' || k === 'M') { this.refreshSoundButton(TD.audio.toggle()); if (this.screen === 'pause') this.showPause(); return; }
       if (k === 'p' || k === 'P') { if (!this.screen || this.screen === 'pause') this.togglePause(); return; }
       if (k === 'Escape') {
         if (this.screen === 'pause') { this.hideOverlay(); return; }
@@ -149,12 +158,21 @@
         case 'chronicle': this.showChronicle(); break;
         case 'help': this.showHelp(); break;
         case 'intro': { const lv = TD.levels.find((l) => l.id === data.level); if (lv) this.showIntro(lv); break; }
-        case 'play': { const lv = TD.levels.find((l) => l.id === data.level); if (lv) this.startLevel(lv); break; }
+        case 'play': {
+          const lv = TD.levels.find((l) => l.id === data.level);
+          // Otra pestaña pudo cambiar de bando mientras esta pantalla estaba abierta.
+          if (lv && this.campaign.exists && lv.faction === this.campaign.data.faction) this.startLevel(lv);
+          else if (lv) { this.dropGame(); this.showMenu(); }
+          break;
+        }
         case 'resume': this.hideOverlay(); break;
         case 'restart': if (this.level) this.startLevel(this.level); break;
         case 'quit': this.dropGame(); this.showLevels(); break;
         case 'wheel': {
-          const info = this.campaign.turnWheel(data.reason || 'death', this.level ? this.level.name : null);
+          const c = this.campaign, reason = data.reason || 'death';
+          // La Rueda solo gira si de verdad toca: sin vidas, o con la guerra ganada y por decisión propia.
+          if (!c.exists || (reason === 'death' ? c.lives > 0 : !c.isWarWon(c.data.faction))) { this.dropGame(); this.showMenu(); break; }
+          const info = c.turnWheel(reason, this.level ? this.level.name : null);
           this.dropGame();
           TD.audio.play('wheel');
           this.showBorn(info);
@@ -312,7 +330,7 @@
         ${this.characterCard()}
         <div class="level-grid">${cards}</div>
         ${levels.length ? '' : '<p class="hint">Este bando todavía no tiene niveles. Crea uno en js/levels/ (mira _plantilla.js).</p>'}
-        <p class="hint">${cap(f.livesPlural)} que no se recuperan entre niveles: cada enemigo que llega a ${esc(f.base)} gasta una. A la novena, la Rueda gira.</p>
+        <p class="hint">${cap(f.livesPlural)} que no se recuperan entre niveles: cada enemigo que llega ${esc(f.baseTo)} gasta ${f.livesOne}. ${f.ninthAt}, la Rueda gira.</p>
         ${c.isWarWon(f.id) ? `<div class="btn-row"><button class="btn" data-action="wheel" data-reason="choice" title="Empiezas una vida nueva en el otro bando, con nueve oportunidades">Dejar que la Rueda gire</button></div>
         <p class="hint">${esc(cap(f.clan))} ya ganó su guerra. Puedes seguir patrullando o dejar que la Rueda gire y vivir del otro lado.</p>` : ''}
         ${this.dev ? '<div class="btn-row"><button class="btn ghost" data-action="switch-dev">[dev] Cambiar de bando</button></div>' : ''}`);
@@ -350,8 +368,8 @@
           <span class="hint" style="margin-left:14px">Música</span><button class="btn small ${TD.music && TD.music.enabled ? 'primary' : 'ghost'}" data-action="music">${TD.music && TD.music.enabled ? 'Activada' : 'Silenciada'}</button>
           <span class="hint" style="margin-left:14px">Sacudida en los golpes</span><button class="btn small ${TD.anim.settings.shake ? 'primary' : 'ghost'}" data-action="shake">${TD.anim.settings.shake ? 'Activada' : 'Apagada'}</button></div>
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
-        <p class="hint">${cap(this.campaign.faction.livesPlural)} perdidas no vuelven al reiniciar: son del personaje, no del nivel.</p>
-        <p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>`);
+        <p class="hint">${cap(this.campaign.faction.livesPlural)} ${this.campaign.faction.lostVerb}s no vuelven al reiniciar: son del personaje, no del nivel.</p>
+        ${this.touch ? '<p class="hint">¿No oyes nada? Revisa el volumen y el interruptor de silencio del teléfono.</p>' : '<p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>'}`);
     }
 
     showResult(res) {
@@ -366,7 +384,7 @@
            <button class="btn ghost" data-action="levels">Niveles</button>`;
       const lostWord = lost === 1 ? `${f.livesWord} ${f.lostVerb}` : `${f.livesPlural} ${f.lostVerb}s`;
       this.setScreen('result', `
-        <div class="kicker">${esc(cap(f.baseShort))} defendida</div>
+        <div class="kicker">${esc(f.baseDefended)}</div>
         <h2>¡Victoria en ${esc(lv.name)}!</h2>
         <div class="stars-big">${stars}</div>
         <div class="stats-grid">
@@ -404,7 +422,7 @@
         <div class="kicker">${info.first ? 'Tu primera vida' : `Encarnación ${this.campaign.data.incarnation}`}</div>
         <h2>${esc(ch.name)}</h2>
         <div class="char-card big">
-          <canvas class="avatar" width="160" height="160" data-look="${ch.look}"></canvas>
+          <canvas class="avatar" width="152" height="152" data-look="${ch.look}"></canvas>
           <div class="char-text"><div class="char-sub">${esc(ch.article)} ${esc(ch.label)} · ${esc(f.clan)}</div><div class="lives">${this.livesHTML(9, f)}</div><div class="char-sub">9 ${f.livesPlural}</div></div>
         </div>
         <p class="lead">${esc(info.text)}</p>
@@ -515,6 +533,8 @@
     }
     cancelPlacing() { this.setPlacing(null); }
     select(t) { this.selected = t || null; this.refreshTowerPanel(); }
+    /** ¿Se juega con el dedo? (para los textos de ayuda y el tamaño de los controles) */
+    get touch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 
     clickTile(c, r) {
       const g = this.game;
@@ -538,6 +558,9 @@
     buildShop() {
       const f = this.game.faction;
       $('#shop-title').textContent = f.unitsWord;
+      $('#shop-hint').textContent = this.touch
+        ? 'Elige una unidad y toca una casilla libre junto al camino: el primer toque muestra el alcance y el segundo la coloca. Toca la tarjeta otra vez para cancelar.'
+        : 'Elige una unidad y haz clic en una casilla libre junto al camino. Para cancelar: clic derecho, Esc o la tarjeta otra vez.';
       const wrap = $('#shop-cards');
       wrap.innerHTML = '';
       for (const def of this.game.availableTowers) {
@@ -566,7 +589,9 @@
     /* ---------------------------------------------------- panel de unidad */
     refreshTowerPanel() {
       const panel = $('#tower-panel'), t = this.selected;
-      if (!t || !this.game || !this.game.towers.includes(t)) { panel.classList.add('hidden'); return; }
+      const on = !!(t && this.game && this.game.towers.includes(t));
+      document.body.classList.toggle('has-sel', on); // en el teléfono, la unidad elegida ocupa el lugar de la tienda
+      if (!on) { panel.classList.add('hidden'); return; }
       panel.classList.remove('hidden');
       const st = t.stats;
       $('#tp-name').textContent = t.name;
@@ -589,7 +614,7 @@
       up.textContent = t.canUpgrade ? `Mejorar · ${t.upgradeCost}` : 'Nivel máximo';
       up.disabled = !t.canUpgrade || this.game.cans < t.upgradeCost;
       $('#btn-sell').textContent = `Vender · +${t.sellValue}`;
-      $('#tp-record').textContent = `${t.kills} bajas · ${Math.round(t.damageDealt)} de daño`;
+      $('#tp-record').textContent = `${plural(t.kills, 'baja', 'bajas')} · ${Math.round(t.damageDealt)} de daño`;
     }
 
     /* ------------------------------------------------------- panel oleada */
@@ -622,7 +647,7 @@
       const btn = $('#btn-wave'), fill = $('#countdown-fill');
       let label, disabled = false, width = '0%';
       if (g.state === 'build') label = 'Iniciar la primera oleada';
-      else if (g.state === 'countdown') { label = `¡Enviar ya! +${Math.ceil(g.countdown)} ${g.faction.currency}`; width = `${(g.countdown / g.countdownTotal) * 100}%`; }
+      else if (g.state === 'countdown') { label = `¡Enviar ya! +${plural(Math.ceil(g.countdown), g.faction.currencyOne, g.faction.currency)}`; width = `${(g.countdown / g.countdownTotal) * 100}%`; }
       else if (g.state === 'wave') { label = g.nextWave ? 'Oleada en curso…' : '¡Última oleada! Resiste.'; disabled = true; width = '100%'; }
       else { label = g.state === 'victory' ? 'Victoria' : 'Fin'; disabled = true; }
       if (btn.textContent !== label) btn.textContent = label;
@@ -637,7 +662,7 @@
       const wave = `${g.currentWaveNumber}/${g.totalWaves}`;
       if (this._wave !== wave) { this._wave = wave; $('#hud-wave').textContent = wave; }
       if (this._lives !== g.lives) { this._lives = g.lives; $('#hud-lives').innerHTML = this.livesHTML(g.lives, g.faction); }
-      if (this.selected && this.game.towers.includes(this.selected)) $('#tp-record').textContent = `${this.selected.kills} bajas · ${Math.round(this.selected.damageDealt)} de daño`;
+      if (this.selected && this.game.towers.includes(this.selected)) $('#tp-record').textContent = `${plural(this.selected.kills, 'baja', 'bajas')} · ${Math.round(this.selected.damageDealt)} de daño`;
       this.refreshCountdown();
     }
 
@@ -685,7 +710,7 @@
         }
         case 'bossKill': {
           TD.anim.shake(3.2, 0.45); TD.anim.freeze(0.12, this.speed); TD.anim.pow(game, payload.x, payload.y, 'jefe');
-          const text = `${payload.def.name} cayó. ${payload.def.lastWords || ''}`.trim();
+          const text = `${cap(payload.def.fallName || payload.def.name)} cayó. ${payload.def.lastWords || ''}`.trim();
           this.toast(text, 'wave', 6500);
           this.campaign.logOnce('boss', text, this.level.name);
           this.syncMusic();
@@ -706,7 +731,7 @@
       const who = `${cap(d.article || 'un')} ${d.name}`;
       this.toast(amount > 0
         ? `¡${who} se lleva ${amount} ${f.currency}! Que no ${f.exitPhrase}: si cae antes, lo robado vuelve.`
-        : `${who} llegó a ${f.base}... y no encontró nada que robar.`, 'wave', 4500);
+        : `${who} llegó ${f.baseTo}... y no encontró nada que robar.`, 'wave', 4500);
     }
 
     onEscape({ amount }) {
@@ -752,7 +777,8 @@
       const dt = Math.min(0.05, Math.max(0, (ts - this.lastTs) / 1000) || 0);
       this.lastTs = ts;
       if (!this.game || !this.renderer) return;
-      if (this.screen && this.game.finished) return; // partida terminada detrás de un menú: no se redibuja
+      // Detrás de un menú el tablero queda quieto: se dibuja una vez y no se gasta batería.
+      if (this.screen) { if (this._under === this.screen) return; this._under = this.screen; } else this._under = null;
       // Pausa de impacto: unas centésimas congeladas tras un golpe fuerte (la sacudida sigue).
       const still = this.screen || TD.anim.frozen();
       if (!still) for (let i = 0; i < this.speed; i++) this.game.update(dt);

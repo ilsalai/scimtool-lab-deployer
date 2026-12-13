@@ -20,7 +20,8 @@
     }
     if (box) { x0 = box.x; x1 = box.x + box.w; y1 = y0 + box.h; }
     const bw = x1 - x0, bh = y1 - y0;
-    const k = Math.max(1, Math.floor(Math.min(canvas.width / (bw + 2), canvas.height / (bh + 2))));
+    const pad = box ? 0 : 2; // un recorte (busto) llena el lienzo; una figura entera deja un píxel de aire
+    const k = Math.max(1, Math.floor(Math.min(canvas.width / (bw + pad), canvas.height / (bh + pad))));
     const ox = Math.floor((canvas.width - bw * k) / 2), oy = Math.floor((canvas.height - bh * k) / 2);
     for (const p of parts) {
       ctx.drawImage(p.spr.cv, 0, 0, p.spr.w, p.spr.h, ox + (p.x - p.spr.ox - x0) * k, oy + (p.y - p.spr.oy - y0) * k, p.spr.w * k, p.spr.h * k);

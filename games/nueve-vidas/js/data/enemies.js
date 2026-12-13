@@ -44,7 +44,7 @@
     desc: 'Un tanque peludo. Su pellejo ignora los golpes débiles. Si llega, te cuesta 2 vidas.',
     hp: 420, speed: 0.75, armor: 5, reward: 22, lives: 2, radius: 0.44 });
 
-  E({ id: 'reyrata', faction: 'roedores', name: 'Rey Rata Colagris', plural: 'Reyes Rata', look: 'ratking', boss: true,
+  E({ id: 'reyrata', faction: 'roedores', name: 'Rey Rata Colagris', fallName: 'el Rey Rata Colagris', plural: 'Reyes Rata', look: 'ratking', boss: true,
     desc: 'El señor de las alcantarillas. Convoca ratones a su paso. Si llega a la Despensa, se acaban todas tus vidas.',
     hp: 2200, speed: 0.8, armor: 4, reward: 200, lives: 9, radius: 0.5,
     summon: { enemy: 'raton', count: 2, every: 6 },
@@ -81,7 +81,7 @@
     desc: 'Un gato enorme de pelo largo. Los golpes débiles se pierden en su pelaje. Si llega, te cuesta 2 escapes.',
     hp: 420, speed: 0.75, armor: 5, reward: 22, lives: 2, radius: 0.46 });
 
-  E({ id: 'reinalince', faction: 'gatos', name: 'Reina Lince Ojos de Ámbar', plural: 'Reinas Lince', look: 'lynxqueen', boss: true,
+  E({ id: 'reinalince', faction: 'gatos', name: 'Reina Lince Ojos de Ámbar', fallName: 'la Reina Lince Ojos de Ámbar', plural: 'Reinas Lince', look: 'lynxqueen', boss: true,
     desc: 'La señora de las colinas. Llama a sus callejeros a su paso. Si llega al Granero, no hay milagro que te salve.',
     hp: 2200, speed: 0.8, armor: 4, reward: 200, lives: 9, radius: 0.52,
     summon: { enemy: 'callejero', count: 2, every: 6 },

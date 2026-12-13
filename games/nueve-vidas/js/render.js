@@ -83,8 +83,9 @@
 
     static loadQuality() {
       try { const q = localStorage.getItem(QUALITY_KEY); if (q === 'alto' || q === 'medio' || q === 'bajo') return q; } catch (e) { /* sin almacenamiento */ }
-      return 'alto';
+      return Renderer.touch() ? 'medio' : 'alto'; // en teléfonos y tabletas se empieza cuidando la batería
     }
+    static touch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
     static saveQuality(q) { try { localStorage.setItem(QUALITY_KEY, q); } catch (e) { /* sin almacenamiento */ } }
     setQuality(q) { this.quality = q; this.autoLevel = 0; this.slowFrames = 0; this.frameMs = 16; if (this.lastBox) this.fit(this.lastBox[0], this.lastBox[1]); }
 
@@ -107,7 +108,7 @@
       this.canvas.style.height = `${cssH}px`;
       const dpr = globalThis.devicePixelRatio || 1;
       const want = (cssW * dpr) / this.W;
-      const max = this.quality === 'bajo' || this.autoLevel >= 2 ? 2 : this.quality === 'medio' ? 3 : 4;
+      const max = this.quality === 'bajo' || this.autoLevel >= 2 ? 2 : this.quality === 'medio' || Renderer.touch() ? 3 : 4;
       const K = clamp(Math.ceil(want - 0.2), 2, max);
       if (K !== this.K) this.setScale(K);
       // Si el canvas tiene menos píxeles que la pantalla, que el navegador no lo suavice al ampliar.

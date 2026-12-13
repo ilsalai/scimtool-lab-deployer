@@ -71,6 +71,8 @@
     }
 
     get exists() { return !!this.data; }
+    /** Quién es el personaje de esta campaña (para notar que otra pestaña la cambió). */
+    get identity() { const d = this.data; return d ? `${d.created}|${d.incarnation}|${d.faction}|${d.character && d.character.name}` : ''; }
     get faction() { return this.data ? TD.factions[this.data.faction] : null; }
     get character() { return this.data ? this.data.character : null; }
     get lives() { return this.data ? this.data.lives : MAX_LIVES; }

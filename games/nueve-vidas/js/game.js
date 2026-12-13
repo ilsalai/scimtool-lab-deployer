@@ -227,7 +227,10 @@
       if (!this.availableTowers.includes(def)) return 'Esa unidad no está disponible aquí';
       if (!this.map.isBuildable(c, r)) return 'Ahí no se puede construir';
       if (this.towerAt(c, r)) return `Ya hay un ${this.faction.unitWord || 'defensor'} en esa casilla`;
-      if (this.cans < def.cost) return `Faltan ${def.cost - this.cans} ${this.faction.currency || 'latas'}`;
+      if (this.cans < def.cost) {
+        const n = def.cost - this.cans, f = this.faction;
+        return n === 1 ? `Falta 1 ${f.currencyOne || 'lata'}` : `Faltan ${n} ${f.currency || 'latas'}`;
+      }
       return null;
     }
     canBuild(def, c, r) { return this.buildReason(def, c, r) === null; }

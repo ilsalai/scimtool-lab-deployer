@@ -13,7 +13,10 @@
     color: '#f1a53c',
     base: 'la Despensa',
     baseShort: 'Despensa',
+    baseTo: 'a la Despensa',            // «llegó a la Despensa»
+    baseDefended: 'Despensa defendida',
     currency: 'latas',
+    currencyOne: 'lata',
     currencyIcon: 'can',
     exitPhrase: 'vuelva a la madriguera',
     escapedPhrase: 'La Colonia cena esta noche.',
@@ -23,6 +26,8 @@
     unitWord: 'gato',
     livesWord: 'vida',
     livesPlural: 'vidas',
+    livesOne: 'una',                    // «gasta una», «a la novena»
+    ninthAt: 'A la novena',
     lostVerb: 'perdida',
     campaignTitle: 'La guerra de las Despensas',
     names: [
@@ -76,7 +81,10 @@
     color: '#9bd36b',
     base: 'el Granero',
     baseShort: 'Granero',
+    baseTo: 'al Granero',
+    baseDefended: 'Granero defendido',
     currency: 'semillas',
+    currencyOne: 'semilla',
     currencyIcon: 'seed',
     exitPhrase: 'salte el muro',
     escapedPhrase: 'El Clan cena esta noche.',
@@ -86,6 +94,8 @@
     unitWord: 'roedor',
     livesWord: 'escape',
     livesPlural: 'escapes',
+    livesOne: 'uno',
+    ninthAt: 'Al noveno',
     lostVerb: 'gastado',
     campaignTitle: 'La guerra del Granero',
     names: [

@@ -75,9 +75,14 @@
         this.master.gain.value = 0.22;
         this.master.connect(this.ctx.destination);
       }
-      // La música arranca en cuanto el navegador deja sonar algo.
+      // La música arranca en cuanto el navegador deja sonar algo. Safari puede dejar el contexto
+      // "interrupted" (llamada, Siri, alarma): se reanuda en cualquier estado que no sea "running".
       const music = () => { if (TD.music) TD.music.resume(); };
-      if (this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.then) p.then(music, () => {}); } else music();
+      if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.then) p.then(music, () => {}); } else music();
+    },
+    /** Al pasar a segundo plano: que no suene nada mientras no se ve. */
+    suspend() {
+      if (this.ctx && this.ctx.state === 'running') { try { this.ctx.suspend(); } catch (e) { /* nada */ } }
     },
     toggle() {
       this.enabled = !this.enabled;
