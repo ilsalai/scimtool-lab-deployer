@@ -34,7 +34,7 @@
     try {
       // Lo que el registro rechazó mientras se cargaban los datos solo quedó en la consola: se muestra aquí.
       const rejected = TD.contentErrors || [];
-      if (rejected.length) throw new Error(rejected[0] + (rejected.length > 1 ? ` (y ${rejected.length - 1} más: están en la consola)` : ''));
+      if (rejected.length) throw new Error(rejected[0] + (rejected.length > 1 ? ` (y ${rejected.length - 1} más, en la consola)` : ''));
       if (!TD.levels.length) throw new Error('No hay niveles cargados. Agrega los <script> de js/levels/ en index.html.');
       // Construir cada nivel una vez detecta mapas rotos o enemigos inexistentes antes de jugar.
       for (const lv of TD.levels) new TD.Game(lv);

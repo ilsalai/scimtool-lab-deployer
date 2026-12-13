@@ -362,7 +362,7 @@ prueba('guardado: un personaje viejo con nombre y especie en choque se corrige a
     past: [{ ...frida, faction: 'gatos', incarnation: 1, end: 'death', level: null }, { ...roque, faction: 'roedores', incarnation: 2, end: 'death', level: null }],
     chronicle: [
       born(G.firstLife('Frida', frida), 'Frida', 'gatos', 1),
-      { kind: 'death', text: 'Te quedaste dormido al sol.', incarnation: 1, faction: 'gatos', time: 1 },
+      { kind: 'death', text: 'Frida, un gato atigrado, cayó del muro. Así lo contó una versión que ya no existe.', incarnation: 1, faction: 'gatos', time: 1 },
       born(G.awaken('Roque', roque), 'Roque', 'roedores', 2),
       born(R.awaken('Romeo', romeo), 'Romeo', 'gatos', 3),
     ],
@@ -376,7 +376,7 @@ prueba('guardado: un personaje viejo con nombre y especie en choque se corrige a
   // «Roque, una rata» no es un choque: la rata se dice igual para cualquiera.
   assert.deepStrictEqual([d.past[1].label, d.past[1].article], ['rata de alcantarilla', 'una']);
   assert.strictEqual(d.chronicle[2].text, raw.chronicle[2].text);
-  assert.strictEqual(d.chronicle[1].text, raw.chronicle[1].text, 'lo ya contado no se reescribe');
+  assert.strictEqual(d.chronicle[1].text, raw.chronicle[1].text, 'solo se corrige la línea de nacimiento: lo demás ya contado no se reescribe');
   assert.strictEqual(d.character.name, 'Romeo');
   assert.strictEqual(c.identity, `${raw.created}|3|gatos|Romeo`, 'el personaje sigue siendo el mismo');
   // Cargar lo ya corregido no cambia nada.
@@ -425,6 +425,36 @@ prueba('relatos: ninguno le pone género a quien juega', () => {
       assert.ok(!m, `${f.id}: «${m && m[0]}» le pone género al jugador en «${t}»`);
     }
   }
+});
+
+prueba('guardado: los dos relatos que le ponían género a quien juega se leen en la Crónica como se cuentan hoy', () => {
+  // Tal como los escribieron en la Crónica todas las versiones anteriores.
+  const before = {
+    gatos: [2, 'Te quedaste dormido al sol. Al despertar, el camino olía a rata. Juraste no volver a cerrar los ojos.'],
+    roedores: [6, 'Te quedaste tan quieto que el gato te creyó piedra. Fuiste piedra hasta el amanecer.'],
+  };
+  const death = (text, faction, k) => ({ kind: 'death', text, k, level: 'Un nivel', incarnation: 1, faction, time: 1 });
+  const raw = save({
+    chronicle: [
+      death(before.gatos[1], 'gatos', 2),
+      death(before.roedores[1], 'roedores', 6),
+      death('Te quedaste dormido al sol.', 'gatos', 2),          // parecido, pero no es el relato
+      { ...death(before.gatos[1], 'gatos', 2), kind: 'echo' },   // el mismo texto en otra clase de entrada
+      death(TD.factions.gatos.deaths[0], 'gatos', 1),
+    ],
+  });
+  const d = load(raw).data;
+  for (const [i, f] of [[0, 'gatos'], [1, 'roedores']]) {
+    const [k, old] = before[f];
+    assert.ok(GENDERED.test(old), `${f}: el relato de antes sí le ponía género`);
+    assert.strictEqual(d.chronicle[i].text, TD.factions[f].deaths[k - 1], `${f}: el relato de la oportunidad ${k}`);
+    assert.notStrictEqual(d.chronicle[i].text, old);
+    assert.ok(!GENDERED.test(d.chronicle[i].text), d.chronicle[i].text);
+    assert.strictEqual(d.chronicle[i].k, k, 'lo demás de la entrada no cambia');
+  }
+  for (const i of [2, 3, 4]) assert.strictEqual(d.chronicle[i].text, raw.chronicle[i].text, 'ningún otro texto se reescribe');
+  // Cargar lo ya corregido no cambia nada.
+  assert.deepStrictEqual(load(JSON.parse(JSON.stringify(d))).data, d);
 });
 
 /* ------------------------------------------------------------------ arte */

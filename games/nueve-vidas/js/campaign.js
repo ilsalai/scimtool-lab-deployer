@@ -44,6 +44,22 @@
     }
   }
 
+  /** Los dos relatos que le ponían género a quien juega («te quedaste dormido»), tal como quedaron
+   *  escritos en las Crónicas guardadas: texto de antes → [bando, número de la oportunidad].
+   *  Al cargar se leen como se cuentan hoy; ningún otro relato ya contado se reescribe. */
+  const RETOLD = new Map([
+    ['Te quedaste dormido al sol. Al despertar, el camino olía a rata. Juraste no volver a cerrar los ojos.', ['gatos', 2]],
+    ['Te quedaste tan quieto que el gato te creyó piedra. Fuiste piedra hasta el amanecer.', ['roedores', 6]],
+  ]);
+  function retell(d) {
+    for (const e of d.chronicle) {
+      const to = e && e.kind === 'death' ? RETOLD.get(e.text) : null;
+      const f = to ? TD.factions[to[0]] : null;
+      const now = f && Array.isArray(f.deaths) ? f.deaths[to[1] - 1] : null;
+      if (typeof now === 'string') e.text = now;
+    }
+  }
+
   /** Valida y completa un guardado. Devuelve null si no se puede usar. */
   function normalize(d) {
     if (!d || typeof d !== 'object') return null;
@@ -82,6 +98,8 @@
     // El nombre y la especie de cada vida, la de ahora y las pasadas, tienen que concordar (ver agreeSpecies).
     agreeSpecies(d, ch, d.incarnation);
     for (const p of d.past) if (p && typeof p === 'object') agreeSpecies(d, p, p.incarnation);
+    // Y la Crónica no puede seguir contando en masculino lo que hoy se cuenta sin género (ver RETOLD).
+    retell(d);
     return d;
   }
 

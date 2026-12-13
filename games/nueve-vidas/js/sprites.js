@@ -826,8 +826,8 @@
       for (const [x, y] of [[-17, -3], [17, -3], [-13, -9]]) { p.ellipse(x, y, 5, 4.4, sack, { sep: true }); p.rect(Math.round(x) - 1, Math.round(y) - 6, 2, 2, tone(sack.m, -0.35)); p.over(x - 1, y + 1, sack.d1); p.over(x + 2, y, sack.d1); }
       for (let i = 0; i < 3; i++) { const x = 13 + i * 3; p.line(x, -8, x + 1, -24, hex('#c9b24a')); p.ellipse(x + 1, -25, 1.2, 2.6, ramp(hex('#e7d06a'))); }
     }
-    // banderín: con su contorno llega justo a x = 31, lo que deja ver el margen derecho
-    // (16 px) cuando la base está en la última columna del mapa
+    // banderín: con su contorno llega justo a x = 31, el último píxel que cabe en el margen
+    // derecho (16 px) cuando la base está en la última columna del mapa
     p.rect(21, -40, 1, 41, hex('#3a2a1a')); p.rect(22, -40, 1, 41, hex('#5a4630'));
     p.poly([[23, -40], [32, -36], [23, -32]], flag.m); p.poly([[23, -40], [32, -36], [23, -37]], flag.l1);
     p.outline(0.66);
