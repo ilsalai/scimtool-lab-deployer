@@ -47,7 +47,7 @@ TD.registerLevel({
   ],
   // Camino 0: la acequia helada (S en col 8, fila 0). Camino 1: la tierra (S en col 0, fila 2).
   waves: [
-    { text: 'Empieza a helar: lejos del fuego, tus roedores tardan medio segundo más entre tiro y tiro. La Atizadora (6) no pelea: siéntalos junto a su fogata.', groups: [TD.g('callejero', 7, 1.1, 0, 1), TD.g('cazador', 3, 2.0, 6, 1)] },
+    { text: 'Empieza a helar: lejos del fuego, tus roedores tardan medio segundo más entre tiro y tiro. La Atizadora no pelea: siéntalos junto a su fogata.', groups: [TD.g('callejero', 7, 1.1, 0, 1), TD.g('cazador', 3, 2.0, 6, 1)] },
     [TD.g('cazador', 5, 1.4, 0, 1), TD.g('callejero', 7, 0.8, 4, 1)],
     { cold: 1, text: 'La acequia terminó de helarse. Ahora bajan por ella, y lejos del fuego tus roedores tardan un segundo entero. Sobre el hielo cabe un roedor, pero no prende ningún fuego.', groups: [TD.g('callejero', 9, 0.8, 0, 0), TD.g('cazador', 5, 1.3, 3, 1)] },
     { text: 'En la loma se sentó un perro. No ataca. Mira.', groups: [TD.g('siames', 7, 0.7, 0, 0), TD.g('cazador', 9, 1.0, 2, 1), TD.g('peludo', 1, 1, 8, 0)] },

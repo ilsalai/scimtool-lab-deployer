@@ -47,7 +47,7 @@ TD.registerLevel({
   ],
   // Camino 0: la tierra (S en col 0, fila 1). Camino 1: el río helado (S en col 0, fila 6), desde la oleada 3.
   waves: [
-    { text: 'Empieza a helar: lejos del fuego, tus gatos tardan medio segundo más entre ataque y ataque. La Fogonera (6) no pelea: siéntalos junto a su brasero.', groups: [TD.g('raton', 7, 1.1, 0, 0), TD.g('rata', 3, 2.0, 6, 0)] },
+    { text: 'Empieza a helar: lejos del fuego, tus gatos tardan medio segundo más entre ataque y ataque. La Fogonera no pelea: siéntalos junto a su brasero.', groups: [TD.g('raton', 7, 1.1, 0, 0), TD.g('rata', 3, 2.0, 6, 0)] },
     [TD.g('rata', 5, 1.4, 0, 0), TD.g('raton', 7, 0.8, 4, 0)],
     { cold: 1, text: 'El río terminó de helarse. Ahora lo cruzan, y lejos del fuego tus gatos tardan un segundo entero. Sobre el hielo cabe un gato, pero no prende ningún fuego.', groups: [TD.g('raton', 9, 0.8, 0, 1), TD.g('rata', 5, 1.3, 3, 0)] },
     { text: 'En la loma se sentó un perro. No ataca. Mira.', groups: [TD.g('ardilla', 7, 0.7, 0, 1), TD.g('rata', 9, 1.0, 2, 0), TD.g('capibara', 1, 1, 8, 1)] },
