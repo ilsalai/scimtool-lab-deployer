@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>Unidades: posturas, equipo y mejoras</h1>
-<p>Cada fila es una unidad. Columnas: nivel 1, 2 y 3 en reposo; luego anticipación, golpe, en las de cuerpo a cuerpo el salto, el parpadeo y el festejo de la victoria (niveles 1 y 3). Añade <code>?z=6</code> para cambiar el aumento.</p>
+<p>Cada fila es una unidad. Columnas: nivel 1, 2 y 3 en reposo; luego anticipación, golpe, en las de cuerpo a cuerpo el salto, el parpadeo y el festejo de la victoria (niveles 1 y 3). Las que dan calor (Fogonera y Atizadora) van con su fuego: un cuadro de llama distinto en cada nivel (en el 3, la brasa al rojo vivo) y, al final, apagadas por la nieve. Añade <code>?z=6</code> para cambiar el aumento.</p>
 <div id="out"></div>
 <script src="../js/util.js"></script>
 <script src="../js/registry.js"></script>
@@ -33,8 +33,9 @@
     return r;
   }
   // Compone asiento + unidad en un lienzo, como en el tablero.
-  function show(row, def, level, state, label, dip = 0, sway = 0) {
-    const base = S.baseSprite(def.base, def.base === 'catapult' && state === 'strike' ? 1 : 0);
+  // fr: cuadro del asiento (las de calor: 0, 1, 2 = llama; 'e0' a 'e2' = al rojo vivo; 'off' = apagada).
+  function show(row, def, level, state, label, dip = 0, sway = 0, fr = null) {
+    const base = S.baseSprite(def.base, fr != null ? fr : def.base === 'catapult' && state === 'strike' ? 1 : 0);
     const unit = P.unit(def, level, state, dip, sway);
     const W = 64, H = 72, ox = 32, oy = 56;
     const cv = document.createElement('canvas'); cv.width = W * Z; cv.height = H * Z;
@@ -48,13 +49,15 @@
   for (const id of TD.towerOrder) {
     const def = TD.towers[id];
     const r = section(`${def.name} (${def.faction}) · ${def.art ? def.art.pose + ' / ' + def.art.gear : 'sin receta'}`);
-    for (let l = 0; l < 3; l++) show(r, def, l, 'idle', 'nivel ' + (l + 1));
+    const heat = def.attack === 'heat';
+    for (let l = 0; l < 3; l++) show(r, def, l, 'idle', 'nivel ' + (l + 1), 0, 0, heat ? (def.levels[l].ember ? 'e' + l : l) : null);
     show(r, def, 0, 'windup', 'anticipa');
     show(r, def, 0, 'strike', 'golpe');
     if (def.attack === 'melee') show(r, def, 2, 'pounce', 'salto');
     show(r, def, 0, 'blink', 'parpadeo');
     show(r, def, 0, 'cheer', 'festejo');
-    show(r, def, 2, 'cheer', 'festejo n3');
+    show(r, def, 2, 'cheer', 'festejo n3', 0, 0, heat && def.levels[2].ember ? 'e1' : null);
+    if (heat) { show(r, def, 0, 'windup', 'apagada', 0, 0, 'off'); show(r, def, 2, 'windup', 'apagada n3', 0, 0, 'off'); }
   }
 </script>
 </body>

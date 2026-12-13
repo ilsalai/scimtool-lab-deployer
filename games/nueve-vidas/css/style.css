@@ -53,6 +53,9 @@ p { margin: 0 0 10px; }
 .stat { display: flex; align-items: center; gap: 6px; }
 .stat .lbl { text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; }
 .stat #hud-cans, .stat #hud-wave { color: var(--text); font-weight: 700; font-size: 16px; }
+/* el frío del nivel: cuánto más tarda en atacar una unidad lejos del fuego */
+.stat.cold { gap: 4px; color: #a9d2f2; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.stat.cold .ico { font-size: 14px; line-height: 1; }
 .ico svg { width: 18px; height: 18px; fill: var(--gold); display: block; }
 .char-chip { display: flex; align-items: center; gap: 8px; }
 .char-chip canvas { width: 48px; height: 48px; border-radius: 50%; background: var(--panel-2); box-shadow: 0 0 0 2px var(--accent); }
@@ -134,6 +137,8 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 .tp-row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding: 2px 0; }
 .tp-row span { color: var(--muted); }
 .tp-row .next { color: var(--accent); font-style: normal; font-weight: 600; }
+.tp-row.warm b { color: #ffbe82; }
+.tp-row.cold b { color: #a9d2f2; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 .field select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; }
 .field.prio { flex-direction: column; align-items: stretch; gap: 4px; }
@@ -237,6 +242,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 .echo-note canvas { width: 48px; height: 36px; flex: none; }
 .pv.thief { outline: 1px solid rgba(255, 190, 90, 0.6); }
 .pv.echo { outline: 1px solid rgba(150, 200, 255, 0.7); font-size: 12px; padding-right: 8px; }
+.pv.snow { outline: 1px solid rgba(200, 225, 255, 0.7); }
 .chron-entry.echo { border-left-color: #8fc3ff; }
 .chron-entry.boss { border-left-color: var(--gold); }
 .chronicle { max-height: 60vh; overflow: auto; padding-right: 6px; }
@@ -375,6 +381,15 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .card-role { font-size: 10px; }
   .card { gap: 4px; padding-right: 6px; }
 }
+/* Los teléfonos más angostos (iPhone SE de 2016) en un nivel con frío: con el chip del frío son seis píldoras en
+   una fila. Se aprietan, la oleada pierde el banderín y el frío su «s», para que no pisen la columna de la tienda. */
+@media (orientation: landscape) and (max-width: 600px) {
+  body.has-cold #hud { gap: 3px; padding-left: 6px; padding-right: 6px; }
+  body.has-cold .hud-stats, body.has-cold .hud-right { gap: 3px; }
+  body.has-cold .stat { padding: 0 8px 0 7px; }
+  body.has-cold .stat:nth-child(2)::before { content: none; }
+  body.has-cold .stat.cold .unit { display: none; }
+}
 /* Los teléfonos más bajos (iPhone SE): la lista de la tienda se aprieta un poco para que quepa entera. */
 @media (orientation: landscape) and (max-height: 380px) {
   .card { min-height: 42px; }
@@ -391,6 +406,36 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .card { min-height: 40px; }
   .tp-head canvas { display: none; }
   .countdown { margin-bottom: 4px; }
+}
+
+/* En un nivel con frío la ficha de la unidad elegida lleva una fila más (si está al calor o tirita). En las ventanas
+   bajas el retrato se achica y las filas se juntan, para que mejorar y vender sigan a la vista sin desplazar la ficha. */
+@media (max-height: 660px) {
+  body.has-cold .tp-head { margin-bottom: 4px; }
+  body.has-cold .tp-head canvas { width: 44px; height: 44px; }
+  body.has-cold .tp-stats { gap: 1px; margin-bottom: 5px; }
+  body.has-cold .tp-row { padding: 1px 0; }
+}
+/* Un nivel con frío trae seis tarjetas, y la sexta, la del calor, es la que no puede quedar escondida al final de la
+   lista. En un teléfono la lista se junta lo que haga falta según el alto: un poco en los corrientes (390 px), algo
+   más en los bajos y, en los más bajos de todos, todo lo justo para que quepan las seis encima del botón de la oleada. */
+@media (orientation: landscape) and (max-height: 411px) {
+  body.has-cold .cards { gap: 3px; }
+  body.has-cold .card { min-height: 44px; padding-top: 1px; padding-bottom: 1px; }
+  body.has-cold .card canvas { width: 40px; height: 38px; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  body.has-cold .card { min-height: 40px; }
+  body.has-cold .card canvas { width: 36px; height: 34px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  body.has-cold #sidebar { padding-top: 3px; padding-bottom: 3px; gap: 3px; }
+  body.has-cold #shop, body.has-cold #wave-panel { padding-top: 2px; padding-bottom: 2px; }
+  body.has-cold .cards { gap: 2px; }
+  body.has-cold .card { min-height: 40px; padding-top: 0; padding-bottom: 0; }
+  body.has-cold .card canvas { width: 36px; height: 34px; }
+  body.has-cold .countdown { height: 4px; margin-bottom: 3px; }
+  body.has-cold #btn-wave { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
 }
 
 /* Teléfono en vertical: se juega en horizontal. */

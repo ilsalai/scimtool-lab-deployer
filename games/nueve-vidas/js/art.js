@@ -47,13 +47,17 @@
   }
 
   /** Una unidad con su postura y su equipo (tienda, panel, presentación del nivel). Va sin asiento, salvo
-   *  la catapulta, que es su arma: así cabe al doble de tamaño y todas las de la lista salen a la misma
-   *  escala. Con el asiento solo la más baja llegaba a ×2 y las demás quedaban a la mitad. */
+   *  la catapulta, que es su arma, y las que dan calor, que sin su fuego no se sabe qué hacen: así cabe
+   *  al doble de tamaño y todas las de la lista salen a la misma escala. Con el asiento solo la más baja
+   *  llegaba a ×2 y las demás quedaban a la mitad. */
   function paintUnit(canvas, def, level = 0) {
     if (!def || !TD.poses) { if (def) paintPortrait(canvas, def.look, { base: def.base }); return; }
     const unit = TD.poses.unit(def, level, 'idle'), parts = [];
     let x = 0, y = 0;
-    if (def.base === 'catapult') { const b = SPR.baseSprite(def.base, 0); parts.push({ spr: b, x: 0, y: 0 }); x = b.seatX; y = b.seatY; }
+    if (def.base === 'catapult' || def.attack === 'heat') {
+      const b = SPR.baseSprite(def.base, def.levels[level] && def.levels[level].ember ? 'e0' : 0); // en el nivel 3, la brasa al rojo vivo
+      parts.push({ spr: b, x: 0, y: 0 }); x = b.seatX; y = b.seatY;
+    }
     parts.push({ spr: unit, x, y });
     compose(canvas, parts, null, false, canvas.width >= 60 ? 2 : 1);
   }
@@ -67,7 +71,8 @@
       const side = (SPR.SPECIES[look] || {}).kind === 'cat' ? 'gatos' : 'roedores';
       def = Object.values(all).find((e) => e.echoTemplate && e.faction === side) || null;
     }
-    const spr = def && TD.walkers ? TD.walkers.sprite(def, 0, look || def.look, false) : SPR.walkSprite(look, 0);
+    // Los que bajan con nieve se presentan con ella puesta: es como llegan.
+    const spr = def && TD.walkers ? TD.walkers.sprite(def, 0, look || def.look, !!def.douses) : SPR.walkSprite(look, 0);
     compose(canvas, [{ spr, x: 0, y: 0 }], null, true);
   }
 

@@ -12,7 +12,12 @@
  * Orden de cada cuadro:
  *   terreno → agua → marcas de colocación → sombras → sprites (por profundidad)
  *   → proyectiles y efectos → luz (multiplicar) → brillos (sumar) → rayos y
- *   partículas → desenfoque → viñeta → barras de vida, textos y fantasma. */
+ *   partículas → desenfoque → viñeta → barras de vida, textos y fantasma.
+ *
+ * En los niveles con frío (level.cold) el tablero además cuenta dónde hay calor:
+ * las hogueras y las unidades de calor dan luz naranja, las unidades entumecidas
+ * van escarchadas y con un copo encima, y al colocar se marcan en naranja las
+ * casillas al calor y en azul las frías. */
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
   const TILE = TD.TILE;
@@ -24,6 +29,8 @@
   const SPR = TD.sprites;
 
   const SHADOW_COLOR = pack(18, 14, 46);
+  const FLAKE = ['x.x.x', '.xxx.', 'xxxxx', '.xxx.', 'x.x.x']; // copo de 5×5: una cruz y sus diagonales
+  const FROST = [176, 212, 255];                               // velo de escarcha de una unidad con frío, salvo que el tema traiga el suyo
   const QUALITY_KEY = 'nueveVidas.quality';
 
   /* Resplandores pre-dibujados (se pintan con mezcla aditiva). */
@@ -54,7 +61,13 @@
       this.t = 0;
       // Si el nivel tiene perros que miran, el margen de arriba crece para que quepan.
       const watchers = Array.isArray(game.level.watchers) ? game.level.watchers : [];
-      this.terrain = TD.terrain.paint(this.map, this.themeName, this.seed, watchers.length ? { ...TD.terrain.MARGIN, t: 60 } : undefined);
+      // El Molino del margen (level.landmark): su Rueda gira más despacio cuanto más frío hace y se traba un
+      // momento cada vez que se pierde una oportunidad.
+      const lm = game.level.landmark;
+      this.landmark = lm && lm.kind === 'molino'
+        ? { x: Math.round((lm.x != null ? lm.x : 0.5) * this.map.cols * ART), y: -6, phase: 0, stall: 0, leaked: game.stats.leaked }
+        : null;
+      this.terrain = TD.terrain.paint(this.map, this.themeName, this.seed, watchers.length || this.landmark ? { ...TD.terrain.MARGIN, t: 60 } : undefined);
       this.m = this.terrain.margin;
       this.ox = this.m.l; this.oy = this.m.t;           // dónde empieza el tablero dentro del canvas
       this.mw = this.map.cols * ART; this.mh = this.map.rows * ART;
@@ -180,7 +193,11 @@
         else if (ch === 'R') add(this.sceneryProp('rubble', sd, x + jx, y + 9));
         else if (ch === 'C') add(this.sceneryProp('car', sd, x, y + 10));
         else if (ch === 'L') add(this.sceneryProp(th.pole === 'antenna' ? 'antenna' : 'lamp', sd, x, y + 10));
-        else if (ch === 'S') {
+        else if (ch === 'H') {
+          // Hoguera: da luz siempre y, en los niveles con frío, calor a las casillas de alrededor.
+          const reach = (this.game.cold ? this.game.cold.fireRadius : 1.5) * ART * 1.7;
+          add({ fire: true, spr: SPR.hogueraSprite(0), x, y: y + 6, light: { dx: 0, dy: -8, r: reach, rgb: '255,150,70', a: 1, flicker: true, bulb: { dx: 0, dy: -13 } } });
+        } else if (ch === 'S') {
           const kind = cats ? 'burrow' : 'breach';
           props.push({ spr: SPR.get(`spawn|${kind}`, () => SPR.spawn(kind)), x, y: y + (cats ? 8 : 12), ground: cats });
           if (!cats) lights.push({ x, y: y + 2, r: 16, rgb: '255,210,90', a: 0.5, eyes: true });
@@ -209,6 +226,7 @@
         return t === TD.terrain.G || t === TD.terrain.C;
       };
       const placed = this.watchers.map((w) => ({ x: w.x, y: w.y - 12 })); // el lugar de los perros queda libre
+      if (this.landmark) for (const dx of [-14, 12]) placed.push({ x: this.landmark.x + dx, y: this.landmark.y - 12 }); // y el del Molino
       const far = (x, y, d) => placed.every((p) => Math.abs(p.x - x) > d || Math.abs(p.y - y) > d * 0.6);
       const tall = new Set(['tree', 'shelf', 'pipe', 'chimney', 'antenna', 'lamp']);
       let n = 0;
@@ -258,16 +276,21 @@
       const c = cv.getContext('2d');
       c.imageSmoothingEnabled = true;
       for (const p of this.props) {
-        if (p.ground) continue;
+        if (p.ground || p.fire) continue; // una llama no hace sombra
         c.setTransform(p.flip ? -Q : Q, 0, Q * sh.c, Q * sh.d, (p.x + this.ox) * Q, (p.y + this.oy) * Q);
         c.drawImage(SPR.mask(p.spr, 'shadow', SHADOW_COLOR), -p.spr.ox, -p.spr.oy);
+      }
+      if (this.landmark) { // la del Molino queda fija: la Rueda gira, su sombra apenas cambia
+        const lm = this.landmark, spr = SPR.molinoSprite(0);
+        c.setTransform(Q, 0, Q * sh.c, Q * sh.d, (lm.x + this.ox) * Q, (lm.y + this.oy) * Q);
+        c.drawImage(SPR.mask(spr, 'shadow', SHADOW_COLOR), -spr.ox, -spr.oy);
       }
       this.shadowLayer = cv;
     }
 
     initParticles() {
       const kind = this.mood.particles, list = [];
-      const n = { pollen: 46, dust: 54, chaff: 40, fireflies: 26, mist: 14, rain: 120, snow: 150 }[kind] || 0;
+      const n = { pollen: 46, dust: 54, chaff: 40, fireflies: 26, mist: 14, rain: 120, snow: 150, frost: 44 }[kind] || 0;
       for (let i = 0; i < n; i++) {
         list.push({
           x: hash2(i, 1, this.seed) * this.W, y: hash2(i, 2, this.seed) * this.H,
@@ -325,16 +348,23 @@
       // Marcas en el suelo: casillas libres al colocar, alcance de la unidad elegida.
       this.gameT(ctx);
       if (ui.placing) {
-        const pulse = 0.1 + 0.05 * Math.sin(t * 4);
+        const pulse = 0.1 + 0.05 * Math.sin(t * 4), fire = ui.placing.attack === 'heat';
         ctx.fillStyle = `rgba(255,255,255,${pulse})`;
         ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.2;
         for (let r = 0; r < map.rows; r++) for (let c = 0; c < map.cols; c++) {
           if (!map.isBuildable(c, r) || g.towerAt(c, r)) continue;
+          if (fire && map.isIce(c, r)) continue; // sobre el hielo no prende: ni se ofrece
+          if (g.cold) { // con frío, la marca dice además si ahí llega el calor (naranja) o no (azul)
+            const warm = g.isWarmTile(c, r);
+            // colores saturados: sobre la nieve, que ya es clara, un velo blanco o celeste no se ve
+            ctx.fillStyle = warm ? `rgba(255,140,50,${pulse + 0.16})` : `rgba(60,120,230,${pulse + 0.1})`;
+            ctx.strokeStyle = warm ? 'rgba(255,176,104,0.8)' : 'rgba(120,175,255,0.65)';
+          }
           ctx.beginPath(); ctx.roundRect(c * TILE + 4, r * TILE + 4, TILE - 8, TILE - 8, 7); ctx.fill(); ctx.stroke();
         }
       }
       const sel = ui.selected && g.towers.includes(ui.selected) ? ui.selected : null;
-      if (sel) this.drawRange(ctx, sel.x, sel.y, sel.rangePx, '255,244,200', 0.5);
+      if (sel) this.drawRange(ctx, sel.x, sel.y, sel.rangePx, sel.isHeat ? '255,190,120' : '255,244,200', 0.5);
       else if (ui.hover && !ui.placing) {
         const tw = g.towerAt(ui.hover.c, ui.hover.r);
         if (tw) this.drawRange(ctx, tw.x, tw.y, tw.rangePx, '255,255,255', 0.3);
@@ -348,6 +378,13 @@
         const due = g.currentWaveNumber >= w.wave || (g.finished && g.state === 'victory' && w.wave <= g.totalWaves);
         w.shown = due ? Math.min(1, w.shown + dt / 1.6) : Math.max(0, w.shown - dt / 1.6);
         if (w.shown > 0.01) items.push({ y: w.y, watcher: w });
+      }
+      if (this.landmark) {
+        const lm = this.landmark;
+        if (g.stats.leaked !== lm.leaked) { lm.leaked = g.stats.leaked; lm.stall = 1.6; }
+        lm.stall = Math.max(0, lm.stall - dt);
+        if (!lm.stall) lm.phase += dt * 6 * (1 - 0.55 * (g.coldDelay || 0));
+        items.push({ y: lm.y, landmark: lm });
       }
       for (const tw of g.towers) items.push({ y: tw.y * S + 9, tower: tw });
       for (const e of g.enemies) items.push({ y: e.y * S + 5, enemy: e });
@@ -364,13 +401,14 @@
       ctx.globalAlpha = sh.a;
       ctx.setTransform(K / 2, 0, 0, K / 2, (this.ox - ox0) * K, (this.oy - oy0) * K);
       ctx.drawImage(this.shadowLayer, 0, 0);
-      for (const it of items) if (!it.prop) this.drawShadow(ctx, it, sh);
+      for (const it of items) if (!it.prop && !it.landmark) this.drawShadow(ctx, it, sh);
       ctx.globalAlpha = 1;
       ctx.imageSmoothingEnabled = false;
 
       // Sprites.
       for (const it of items) {
-        if (it.prop) this.blit(ctx, it.prop.spr.cv, it.prop.spr, it.prop.x, it.prop.y, it.prop.flip);
+        if (it.prop) { const p = it.prop, spr = p.fire ? SPR.hogueraSprite(Math.floor(t * 8 + p.x) % 3) : p.spr; this.blit(ctx, spr.cv, spr, p.x, p.y, p.flip); }
+        else if (it.landmark) { const spr = SPR.molinoSprite(Math.floor(it.landmark.phase) % 6); this.blit(ctx, spr.cv, spr, it.landmark.x, it.landmark.y, false); }
         else if (it.watcher) { const w = it.watcher, spr = this.watcherSprite(w, t); ctx.globalAlpha = w.shown; this.blit(ctx, spr.cv, spr, w.x, w.y, w.flip); ctx.globalAlpha = 1; }
         else if (it.tower) this.drawTower(ctx, it.tower, t, it.tower === sel);
         else this.drawEnemy(ctx, it.enemy, t);
@@ -387,10 +425,12 @@
       this.drawVignette(ctx);
 
       // Por encima de la luz, para que se lea igual de día que de noche: dónde va la unidad y hasta dónde llega.
+      if (ui.placing && g.cold && ui.placing.attack === 'heat') this.drawFireHints(ctx, ui.placing, ui.hover);
       if (ui.placing && ui.hover) {
-        const ok = g.canBuild(ui.placing, ui.hover.c, ui.hover.r);
+        const ok = g.canBuild(ui.placing, ui.hover.c, ui.hover.r), fire = ui.placing.attack === 'heat';
         this.gameT(ctx);
-        this.drawRange(ctx, (ui.hover.c + 0.5) * TILE, (ui.hover.r + 0.5) * TILE, ui.placing.levels[0].range * TILE, ok ? '150,240,150' : '250,110,110', 0.8);
+        // el círculo de un fuego es su radio de calor
+        this.drawRange(ctx, (ui.hover.c + 0.5) * TILE, (ui.hover.r + 0.5) * TILE, ui.placing.levels[0].range * TILE, !ok ? '250,110,110' : fire ? '255,180,100' : '150,240,150', 0.8);
         this.drawGhost(ctx, ui.placing, ui.hover, t, ok, !!ui.confirm);
       }
 
@@ -440,15 +480,68 @@
       ctx.strokeStyle = `rgba(${rgb},${a})`; ctx.lineWidth = 1.6; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -this.t * 10; ctx.stroke(); ctx.setLineDash([]);
     }
 
-    /** Sombra con la silueta del sprite, inclinada según la luz del nivel. */
-    /** Un perro que mira: parpadea de vez en cuando y algunos jadean. */
+    /** Distancia (en casillas) del centro de una casilla al punto más cercano por donde pasa un enemigo. */
+    pathDistance(c, r) {
+      if (!this.pathPts) {
+        this.pathPts = []; this.pathDist = new Map();
+        for (const p of this.map.paths) for (let d = 0; d <= p.length; d += TILE / 4) this.pathPts.push(this.map.posAt(p, d));
+      }
+      const key = r * 1000 + c;
+      let v = this.pathDist.get(key);
+      if (v == null) {
+        const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+        v = Infinity;
+        for (const q of this.pathPts) v = Math.min(v, Math.hypot(x - q.x, y - q.y) / TILE);
+        this.pathDist.set(key, v);
+      }
+      return v;
+    }
+
+    /** Al colocar un fuego en un nivel con frío, por encima de la luz para que se lea de noche:
+     *  una gota en cada casilla donde su calor tocaría el camino (ahí la nieve lo alcanza: «aquí te
+     *  lo apagan»), si el nivel trae enemigos con nieve; y, con el cursor en una casilla, las casillas
+     *  que abrigaría y un aro naranja a los pies de cada unidad fría que entraría en calor. */
+    drawFireHints(ctx, def, hover) {
+      const g = this.game, map = this.map, range = def.levels[0].range;
+      if (this.snowLevel == null) this.snowLevel = g.waves.some((w) => w.groups.some((gr) => TD.enemies[gr.enemy] && TD.enemies[gr.enemy].douses));
+      this.artT(ctx);
+      ctx.imageSmoothingEnabled = false;
+      if (this.snowLevel) for (let r = 0; r < map.rows; r++) for (let c = 0; c < map.cols; c++) {
+        if (!map.isBuildable(c, r) || map.isIce(c, r) || g.towerAt(c, r)) continue;
+        if (this.pathDistance(c, r) > range + 0.5 / TILE) continue;
+        const x = c * ART + ART - 10, y = r * ART + 5;
+        ctx.fillStyle = '#203050'; ctx.fillRect(x, y - 1, 3, 6); ctx.fillRect(x - 1, y + 1, 5, 3); ctx.fillRect(x + 1, y - 2, 1, 1);
+        ctx.fillStyle = '#9fd0f0'; ctx.fillRect(x + 1, y - 1, 1, 2); ctx.fillRect(x, y + 1, 3, 3); ctx.fillRect(x + 1, y + 4, 1, 1);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 1, 1, 1);
+      }
+      if (!hover || !map.isBuildable(hover.c, hover.r) || map.isIce(hover.c, hover.r) || g.towerAt(hover.c, hover.r)) return;
+      const hx = (hover.c + 0.5) * TILE, hy = (hover.r + 0.5) * TILE, reach = range * TILE + 0.5;
+      this.gameT(ctx);
+      ctx.fillStyle = 'rgba(255,170,90,0.16)';
+      const n = Math.ceil(range);
+      for (let r = hover.r - n; r <= hover.r + n; r++) for (let c = hover.c - n; c <= hover.c + n; c++) {
+        if ((c === hover.c && r === hover.r) || !map.isBuildable(c, r)) continue;
+        if (Math.hypot((c + 0.5) * TILE - hx, (r + 0.5) * TILE - hy) > reach) continue;
+        ctx.beginPath(); ctx.roundRect(c * TILE + 4, r * TILE + 4, TILE - 8, TILE - 8, 7); ctx.fill();
+      }
+      ctx.strokeStyle = `rgba(255,176,96,${0.8 + 0.2 * Math.sin(this.t * 6)})`; ctx.lineWidth = 2;
+      for (const tw of g.towers) {
+        if (tw.warm || tw.isHeat || Math.hypot(tw.x - hx, tw.y - hy) > reach) continue;
+        ctx.beginPath(); ctx.ellipse(tw.x, tw.y + 13, 19, 8, 0, 0, TAU); ctx.stroke();
+      }
+    }
+
+    /** Un perro que mira: parpadea de vez en cuando y algunos jadean. Donde nieva, con nieve encima. */
     watcherSprite(w, t) {
       const blink = ((t * 0.5 + w.seed) % 4.3) < 0.15;
       const pant = Math.floor(w.seed) % 2 === 0 && Math.floor(t * 2.4 + w.seed) % 2 === 0;
       const sway = [0, 1, 0, -1][Math.floor(t * 0.8 + w.seed) % 4];
-      return SPR.sitSprite(w.look, { blink, mouth: pant && !blink, sway });
+      const f = { blink, mouth: pant && !blink, sway }, spr = SPR.sitSprite(w.look, f);
+      if (!this.theme.snowy) return spr;
+      return SPR.get(`sit|${w.look}|${sway}|${blink ? 1 : 0}|${f.mouth ? 1 : 0}|nieve`, () => ({ px: SPR.snowy(spr.px, 7) }));
     }
 
+    /** Sombra con la silueta del sprite, inclinada según la luz del nivel. */
     drawShadow(ctx, it, sh) {
       const K = this.K, ox = this.ox, oy = this.oy;
       let spr, ax, ay, flip = false;
@@ -507,6 +600,21 @@
         this.blitS(ctx, SPR.mask(st.unit, 'white', pack(255, 250, 220)), st.unit, ux, uy, st.flip, st.sx, st.sy);
         ctx.globalAlpha = 1;
       }
+      if (this.game.cold && !tw.warm && !tw.isHeat) {
+        // Entumecida: un velo de escarcha sobre el animal (no sobre su asiento) y, cada tanto, el vaho. El velo es claro en
+        // la noche; donde el suelo ya es pálido el tema pide uno más hondo (mood.frost), para que el animal no se pierda.
+        const veil = this.mood.frost || FROST;
+        ctx.globalAlpha = 0.38;
+        this.blitS(ctx, SPR.mask(st.unit, 'frost' + veil.join(), pack(veil[0], veil[1], veil[2])), st.unit, ux, uy, st.flip, st.sx, st.sy);
+        const ph = (t + tw.seed * 1.3) % 2.6;
+        if (ph < 0.7 && !st.lift) {
+          const side = st.flip ? -1 : 1, bx = ux + side * 8, by = uy - 15 - Math.round(ph / 0.7 * 4);
+          this.artT(ctx);
+          ctx.globalAlpha = 0.8 * (1 - ph / 0.7); ctx.fillStyle = '#eef4ff';
+          ctx.fillRect(bx, by, 1, 1); ctx.fillRect(bx + side, by - 1, 1, 1); ctx.fillRect(bx + side * 2, by - 1, 1, 1);
+        }
+        ctx.globalAlpha = 1;
+      }
       TD.anim.launch(this, ctx, tw, st, ux, uy);
       // Galones de mejora.
       this.artT(ctx);
@@ -526,7 +634,8 @@
         return { spr: TD.walkers.mound(e.def, f), flip: false, mound: true };
       }
       const frame = Math.floor((e.walked != null ? e.walked : e.dist) / (TILE * 0.2)) % 4;
-      return { spr: TD.walkers.sprite(e.def, frame, e.look, e.carried > 0), flip: face < 0 };
+      // "Cargado": el ladrón con su botín, o el que baja con nieve y todavía no se la sacudió.
+      return { spr: TD.walkers.sprite(e.def, frame, e.look, e.carried > 0 || (!!e.def.douses && !e.shook)), flip: face < 0 };
     }
 
     drawEnemy(ctx, e, t) {
@@ -596,6 +705,10 @@
           ctx.globalAlpha = (1 - p) * 0.7;
           for (let i = 0; i < 5; i++) dot((i - 2) * 4 * (1 + p), -p * 12 - (i % 2) * 3, 3, '#2a2238');
           break;
+        case 'steam': // nieve sobre el fuego: seis bocanadas que suben 14 px y se abren (el fuego queda a la derecha del animal)
+          ctx.globalAlpha = (1 - p * p) * 0.9;
+          for (let i = 0; i < 6; i++) dot(12 + (i - 2.5) * 2.4 * (0.5 + p), 2 - p * 14 - (i % 3) * 3, p < 0.45 ? 3 : 2, i % 2 ? '#dfe6ee' : '#f6f9fc');
+          break;
         case 'coins':
           ctx.globalAlpha = 1 - p * p;
           for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; dot(Math.cos(a) * 10 * p, Math.sin(a) * 5 * p - Math.sin(p * Math.PI) * 14, 2, i % 2 ? '#f1c74c' : '#fff3b0'); }
@@ -608,7 +721,7 @@
     /** La unidad que se está por colocar. confirm: en táctil, falta el segundo toque para confirmar. */
     drawGhost(ctx, def, hover, t, ok, confirm) {
       const ax = Math.round((hover.c + 0.5) * ART), ay = Math.round((hover.r + 0.5) * ART) + 9;
-      const base = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, 0, 'idle', 0, [0, 1, 0, -1][Math.floor(t * 1.5) % 4]);
+      const base = SPR.baseSprite(def.base, def.attack === 'heat' ? Math.floor(t * 8) % 3 : 0), unit = TD.poses.unit(def, 0, 'idle', 0, [0, 1, 0, -1][Math.floor(t * 1.5) % 4]);
       ctx.imageSmoothingEnabled = false; // se dibuja después de la luz, que lo deja encendido: es pixel art
       ctx.globalAlpha = ok ? 0.8 : 0.45;
       this.blit(ctx, base.cv, base, ax, ay, false);
@@ -638,7 +751,19 @@
         if (l.flicker) a *= 0.9 + 0.1 * Math.sin(t * 9 + l.x);
         out.push({ x: l.x, y: l.y, r: l.r, rgb: l.rgb, a });
       }
-      if (this.mood.unitGlow) for (const tw of g.towers) out.push({ x: tw.x * S, y: tw.y * S - 6, r: 46, rgb: '255,214,160', a: 0.75 });
+      // Con frío, la lucecita es solo de las que están al calor; las entumecidas se quedan a oscuras.
+      // (les queda un resto azulado, lo justo para que no se pierdan en la noche)
+      if (this.mood.unitGlow) for (const tw of g.towers) {
+        if (tw.isHeat && g.cold) continue;
+        if (!g.cold || tw.warm) out.push({ x: tw.x * S, y: tw.y * S - 6, r: 46, rgb: '255,214,160', a: 0.75 });
+        else out.push({ x: tw.x * S, y: tw.y * S - 6, r: 34, rgb: '150,185,255', a: 0.3 });
+      }
+      // Cada fuego encendido alumbra hasta donde abriga; apagado no da luz.
+      for (const tw of g.towers) {
+        if (!tw.isHeat || !tw.lit) continue;
+        out.push({ x: tw.x * S, y: tw.y * S, r: tw.rangePx * S * 1.6, rgb: '255,150,70', a: 0.85 + 0.1 * Math.sin(t * 11 + tw.seed) });
+        if (tw.stats.ember) { const f = this.fireAt(tw); out.push({ x: f.x, y: f.y + 4, r: 14, rgb: '255,240,210', a: 0.9 }); }
+      }
       for (const tw of g.towers) if (tw.anim > 0.2) out.push({ x: tw.x * S, y: tw.y * S - 8, r: 30, rgb: tw.def.attack === 'pulse' ? '190,220,255' : '255,236,190', a: tw.anim * 0.6 });
       for (const p of g.projectiles) out.push({ x: p.x * S, y: p.y * S, r: 14, rgb: '255,236,190', a: 0.5 });
       for (const fx of g.effects) {
@@ -657,6 +782,9 @@
       }
       return out;
     }
+
+    /** Dónde arde el fuego de una unidad de calor, en píxeles de arte del tablero. */
+    fireAt(tw) { return { x: Math.round(tw.x * S) + 12, y: Math.round(tw.y * S) + 9 - (tw.def.base === 'brasero' ? 24 : 14) }; }
 
     applyLight(ctx, t) {
       const lc = this.lctx, lw = this.light.width, lh = this.light.height, m = this.mood;
@@ -703,6 +831,12 @@
         if (l.bulb) { ctx.globalAlpha = 0.85 + 0.1 * Math.sin(t * 9 + l.x); ctx.drawImage(glow(l.rgb), l.bulb.x - 13, l.bulb.y - 13, 26, 26); }
         if (l.beacon) { ctx.globalAlpha = Math.sin(t * l.blink * TAU) > 0.2 ? 0.9 : 0.1; ctx.drawImage(glow(l.rgb), l.x - 9, l.y - 9, 18, 18); }
         if (l.eyes) { ctx.globalAlpha = 0.5 + 0.2 * Math.sin(t * 2 + l.x); ctx.drawImage(glow(l.rgb), l.x - 8, l.y - 8, 16, 14); }
+      }
+      for (const tw of g.towers) {
+        if (!tw.isHeat || !tw.lit) continue;
+        const f = this.fireAt(tw), r = tw.stats.ember ? 15 : 11;
+        ctx.globalAlpha = 0.55 + 0.12 * Math.sin(t * 11 + tw.seed);
+        ctx.drawImage(glow(tw.stats.ember ? '255,214,150' : '255,160,80'), f.x - r, f.y - r, r * 2, r * 2);
       }
       if (hi) {
         for (const p of g.projectiles) { ctx.globalAlpha = 0.5; ctx.drawImage(glow(p.kind === 'dardo' ? '255,255,255' : '255,226,160'), p.x * S - 7, p.y * S - 7, 14, 14); }
@@ -771,7 +905,10 @@
       if (kind === 'snow') {
         // copos de un píxel de arte (o dos, los cercanos), que caen con vaivén y algo de viento
         ctx.imageSmoothingEnabled = false;
-        for (const p of this.particles) {
+        // con frío, la nevada se espesa con la rampa: la mitad de los copos sin frío, todos con un segundo
+        const g = this.game, count = g.cold ? Math.round(this.particles.length * Math.min(1, 0.5 + (g.coldDelay || 0) / 2)) : this.particles.length;
+        for (let i = 0; i < count; i++) {
+          const p = this.particles[i];
           p.y += dt * (9 + p.sp * 13); p.x += (Math.sin(t * 0.7 * p.sp + p.ph) * 7 - 4) * dt;
           if (p.y > H + 4) { p.y -= H + 8; p.x = hash2(Math.floor(t * 10), Math.floor(p.ph * 1000), this.seed) * W; }
           if (p.x < -4) p.x += W + 8; else if (p.x > W + 4) p.x -= W + 8;
@@ -779,6 +916,23 @@
           ctx.globalAlpha = big ? 0.95 : 0.7;
           ctx.fillStyle = big ? '#ffffff' : '#e8f0fa';
           ctx.fillRect(Math.round(p.x), Math.round(p.y), big ? 2 : 1, big ? 2 : 1);
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
+      if (kind === 'frost') {
+        // escarcha en el aire: motas que casi no caen y destellan de a una, sin sumar luz
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#eef6ff';
+        for (const p of this.particles) {
+          p.x += dt * (3 + 2 * p.sp); p.y += Math.sin(0.6 * t + p.ph) * 2 * dt + 1.5 * dt;
+          if (p.x > W + 4) p.x -= W + 8;
+          if (p.y > H + 4) p.y -= H + 8;
+          const a = Math.max(0, Math.sin(2.2 * p.sp * t + 7 * p.ph)) ** 6;
+          if (a < 0.02) continue;
+          const x = Math.round(p.x), y = Math.round(p.y);
+          ctx.globalAlpha = a; ctx.fillRect(x, y, 1, 1);
+          if (p.r > 1.4) { ctx.globalAlpha = a * 0.6; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
         }
         ctx.globalAlpha = 1;
         return;
@@ -901,6 +1055,7 @@
         ctx.fillStyle = f > 0.5 ? '#7fdc6a' : f > 0.25 ? '#f1c74c' : '#e5484d'; ctx.fillRect(x, top, Math.round(w * f), 2);
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, top, Math.round(w * f), 1);
       }
+      if (g.cold) this.drawColdMarks(ctx);
       // Nombres (jefes y ecos) y textos flotantes, en alta resolución.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -926,6 +1081,40 @@
         ctx.fillStyle = fx.color || '#fff'; ctx.fillText(fx.text, x, y);
       }
       ctx.globalAlpha = 1;
+    }
+
+    /** Señales del frío, por encima de la luz: un copo sobre cada unidad entumecida y, sobre un fuego
+     *  apagado por la nieve, el aro que cuenta lo que falta para que vuelva a prender. */
+    drawColdMarks(ctx) {
+      const g = this.game, t = this.t;
+      this.artT(ctx);
+      ctx.imageSmoothingEnabled = false;
+      for (const tw of g.towers) {
+        if (tw.isHeat) {
+          if (tw.lit) continue;
+          const f = this.fireAt(tw), left = clamp((tw.dousedUntil - g.time) / (tw.dousedFor || 8), 0, 1);
+          const cx = f.x, cy = f.y - 9;
+          ctx.fillStyle = 'rgba(23,19,28,0.88)'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, TAU); ctx.fill();
+          ctx.strokeStyle = '#3a4a66'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 3.6, 0, TAU); ctx.stroke();
+          ctx.strokeStyle = '#9fd0f0'; ctx.beginPath(); ctx.arc(cx, cy, 3.6, -Math.PI / 2, -Math.PI / 2 + TAU * left); ctx.stroke();
+          ctx.fillStyle = '#e8f4ff'; ctx.fillRect(Math.round(cx) - 1, Math.round(cy) - 1, 2, 2);
+          continue;
+        }
+        if (tw.warm) continue;
+        const st = this.towerSprites(tw, t);
+        if (st.lift > 0.05) continue; // en pleno salto no lleva el copo a cuestas
+        // a la altura de la cabeza en reposo: que no salte cada vez que la unidad levanta el arma
+        const idle = TD.poses.unit(tw.def, tw.level, 'idle'), b = bboxOf(idle);
+        const ax = Math.round(tw.x * S) + st.base.seatX, ay = Math.round(tw.y * S) + 9 + st.base.seatY;
+        const x0 = ax - 2, y0 = ay - (idle.oy - b.y) - 8 + Math.round(Math.sin(t * 2.2 + tw.seed));
+        for (let pass = 0; pass < 2; pass++) {
+          ctx.fillStyle = pass ? '#e8f4ff' : '#203050';
+          for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+            if (FLAKE[j][i] !== 'x') continue;
+            if (pass) ctx.fillRect(x0 + i, y0 + j, 1, 1); else ctx.fillRect(x0 + i - 1, y0 + j - 1, 3, 3);
+          }
+        }
+      }
     }
   }
 

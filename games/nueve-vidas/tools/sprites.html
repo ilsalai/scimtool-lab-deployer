@@ -61,12 +61,13 @@
     const tag = `${e.name.split(' ').slice(0, 2).join(' ')} · ${e.art ? e.art.role : 'sin receta'}`;
     for (let f = 0; f < 4; f++) show(r, W.build(e, f), f ? `paso ${f}` : tag, e.echoTemplate);
     if (e.steals != null) for (const f of [0, 2]) show(r, W.build(e, f, null, true), 'con botín ' + f);
+    if (e.douses) for (const f of [0, 2]) show(r, W.build(e, f, null, true), 'con nieve ' + f);
   }
   for (const f of [0, 1]) show(r, W.mound(TD.enemies.topo, f).px, 'topo bajo tierra ' + f);
   r = section('Ecos: la misma alma con cada aspecto que pudo tener');
   for (const [id, f] of [['eco-gato', 'gatos'], ['eco-roedor', 'roedores']]) for (const l of TD.factions[f].looks) show(r, W.build(TD.enemies[id], 0, l.look), 'eco · ' + l.look, true);
   r = section('Enemigos a tamaño de juego (×2 y ×3)');
-  for (const z of [2, 3]) for (const e of foes) { show(r, W.build(e, 0), e.id, false, z); if (e.steals != null) show(r, W.build(e, 2, null, true), 'con botín', false, z); }
+  for (const z of [2, 3]) for (const e of foes) { show(r, W.build(e, 0), e.id, false, z); if (e.steals != null) show(r, W.build(e, 2, null, true), 'con botín', false, z); if (e.douses) show(r, W.build(e, 2, null, true), 'con nieve', false, z); }
   r = section('Perros: los Fieles (sentados y caminando)');
   const dogs = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'dog');
   for (const k of dogs) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { mouth: true, sway: 1 }), k + ' jadea'); }
@@ -77,6 +78,19 @@
   for (let i = 0; i < 3; i++) show(r, S.tree(i * 5 + 1, 'nevado'), 'pino nevado');
   show(r, S.pine(4), 'pino'); show(r, S.snowy(S.car(2)), 'auto nevado'); show(r, S.snowy(S.rubble(2)), 'escombros nevados');
   show(r, S.snowy(S.crate(1)), 'cajas nevadas'); show(r, S.snowy(S.sacks(1)), 'sacos nevados'); show(r, S.snowy(S.lamp(1).px), 'farol nevado'); show(r, S.snowy(S.bush(2)), 'arbusto nevado');
+  // Capítulo 5 · El Invierno Largo: las dos que dan calor en su asiento (los tres cuadros de llama y el
+  // apagado), los que bajan con nieve, la hoguera del mapa, el Molino del margen y los Fieles bajo la nevada.
+  r = section('Capítulo 5: el frío');
+  const onSeat = (look, kind, fr) => {
+    const b = S.base(kind, fr), u = S.sit(look, {}), p = new TD.px.Px(96, 96).origin(48, 80);
+    p.blit(b.px, -b.px.ox, -b.px.oy); p.blit(u, b.seatX - u.ox, b.seatY - u.oy);
+    return p;
+  };
+  for (const [look, kind] of [['persa', 'brasero'], ['chinchilla', 'fogata']]) for (const fr of [0, 1, 2, 'e0', 'off']) show(r, onSeat(look, kind, fr), `${look} · ${kind} ${fr === 'off' ? 'apagado' : fr === 'e0' ? 'al rojo vivo' : fr}`, true);
+  for (const id of ['lemming', 'montes']) for (const f of [0, 2]) { show(r, W.build(TD.enemies[id], f, null, true), `${id} con nieve ${f}`, true); show(r, W.build(TD.enemies[id], f), `${id} sin nieve ${f}`, true); }
+  for (let f = 0; f < 3; f++) show(r, S.hoguera(f), 'hoguera ' + f, true);
+  for (let f = 0; f < 6; f++) show(r, S.molino(f), 'molino ' + f, true);
+  for (const k of ['mastin', 'pastor', 'galgo']) show(r, S.snowy(S.sit(k, {}), 7), k + ' nevado', true);
   r = section('Asientos y proyectiles');
   for (const k of ['post', 'rock', 'stump', 'mound', 'tallrock', 'catapult']) show(r, S.base(k, 0).px, k);
   show(r, S.base('catapult', 1).px, 'catapult 1');

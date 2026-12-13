@@ -71,6 +71,9 @@
     slash: (c, d, t) => { noise(c, d, { t0: t, dur: 0.11, vol: 0.34, filter: 2600, type: 'highpass' }); noise(c, d, { t0: t + 0.03, dur: 0.07, vol: 0.2, filter: 1800, type: 'bandpass' }); tone(c, d, { type: 'square', f0: 140, f1: 60, t0: t, dur: 0.09, vol: 0.16 }); },
     thud: (c, d, t) => { tone(c, d, { type: 'sine', f0: 120, f1: 38, t0: t, dur: 0.32, vol: 0.5 }); noise(c, d, { t0: t, dur: 0.3, vol: 0.3, filter: 500 }); noise(c, d, { t0: t + 0.04, dur: 0.18, vol: 0.12, filter: 2400, type: 'highpass' }); },
     pierce: (c, d, t) => { tone(c, d, { type: 'triangle', f0: 1800, f1: 600, t0: t, dur: 0.06, vol: 0.18 }); tone(c, d, { type: 'sine', f0: 90, f1: 50, t0: t, dur: 0.12, vol: 0.3 }); },
+    // frío: la nieve que cae sobre un fuego sisea; el fuego que se atiza chisporrotea bajito
+    hiss: (c, d, t) => { noise(c, d, { t0: t, dur: 0.5, vol: 0.22, filter: 3000, type: 'highpass' }); tone(c, d, { type: 'sine', f0: 300, f1: 120, t0: t, dur: 0.3, vol: 0.12 }); },
+    crackle: (c, d, t) => [0, 0.07, 0.16].forEach((dt, i) => noise(c, d, { t0: t + dt, dur: 0.03, vol: i === 1 ? 0.07 : 0.05, filter: 1800, type: 'bandpass' })),
   };
   const THROTTLE = { shoot: 0.06, hit: 0.05, kill: 0.05, lob: 0.08, pounce: 0.08, splash: 0.1, pulse: 0.2, snap: 0.06, blow: 0.08, honk: 0.2, whistle: 0.2, slash: 0.07, thud: 0.12, pierce: 0.08 };
 

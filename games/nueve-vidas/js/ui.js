@@ -13,8 +13,10 @@
     seed: '<svg viewBox="0 0 24 24"><path d="M12 3c4 3 7 7.5 7 11a7 7 0 0 1-14 0c0-3.5 3-8 7-11z"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>',
   };
-  const ROLE_LABEL = { basic: 'Tirador', melee: 'Cuerpo a cuerpo', control: 'Control', splash: 'Daño en área', sniper: 'Francotirador' };
-  const CHRON_ICON = { born: '✦', death: '✕', ninth: '☠', win: '★', war: '♛', wheel: '↻', echo: '◈', boss: '♜' };
+  const ROLE_LABEL = { basic: 'Tirador', melee: 'Cuerpo a cuerpo', control: 'Control', splash: 'Daño en área', sniper: 'Francotirador', support: 'Apoyo · calor' };
+  const CHRON_ICON = { born: '✦', death: '✕', ninth: '☠', win: '★', war: '♛', wheel: '↻', echo: '◈', boss: '♜', fieles: '◉', rueda: '❄' };
+  /** Segundos de frío, dichos como en los avisos: «medio segundo», «un segundo». */
+  const coldWords = (d) => (d === 0.5 ? 'medio segundo' : d === 1 ? 'un segundo' : `${TD.util.fmt1(d)} segundos`);
 
   class UI {
     constructor() {
@@ -427,7 +429,7 @@
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
         <p class="hint">${cap(this.campaign.faction.livesPlural)} ${this.campaign.faction.lostVerb}s no vuelven al reiniciar: son del personaje, no del nivel.</p>
         ${globalThis.claude ? '<div class="btn-row quality"><span class="hint">Compartir</span><claude-share></claude-share></div>' : ''}
-        ${this.touch ? '<p class="hint">¿No oyes nada? Revisa el volumen y el interruptor de silencio del teléfono.</p>' : '<p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>'}`);
+        ${this.touch ? '<p class="hint">¿No oyes nada? Revisa el volumen y el interruptor de silencio del teléfono.</p>' : '<p class="hint">Atajos: 1-6 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>'}`);
     }
 
     showResult(res) {
@@ -526,8 +528,9 @@
           <p><b>Unidades.</b> Cada bando tiene cinco: un tirador barato, un luchador cuerpo a cuerpo que detecta enemigos ocultos y rompe armaduras, uno de control que frena en área, uno de daño en área contra enjambres y un francotirador que ignora cualquier pellejo. Se mejoran dos veces y se pueden vender por el 70 %.</p>
           <p><b>Prioridad.</b> Al seleccionar una unidad puedes elegir a quién apunta: al más adelantado, al más atrasado, al más fuerte, al más cercano o a los ladrones primero.</p>
           <p><b>Ladrones.</b> Desde el capítulo 4 algunos enemigos no gastan oportunidades: llegan a tu base, roban 30 latas o semillas y vuelven por donde entraron, más lentos, con el saco a cuestas. Si los cazas antes de que salgan, lo robado vuelve. La entrada pasa a ser tu última línea.</p>
+          <p><b>Frío.</b> Desde el capítulo 5 es invierno: lejos del fuego, tus unidades tardan hasta un segundo más entre ataque y ataque, y a las que disparan rápido es a las que más les pesa. Dan calor las hogueras del mapa y la Fogonera o la Atizadora (tecla 6), que no atacan. Al colocar, las casillas al calor se ven naranjas. Sobre el agua helada se construye, pero no prende fuego. Lemmings y monteses se sacuden la nieve sobre el primer fuego cuyo calor pisan y lo apagan ocho segundos; al rojo vivo (nivel 3), ya no.</p>
           <p><b>Ecos.</b> Cuando ya viviste en el otro bando, tu vida anterior aparece una vez por nivel entre los enemigos, con su nombre. Es más dura que el resto. Derribarla queda escrito en la Crónica.</p>
-          <p><b>Atajos.</b> 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad.</p>
+          <p><b>Atajos.</b> 1-6 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad.</p>
         </div>`);
     }
 
@@ -539,6 +542,8 @@
       this.setFactionClass(level.faction);
       this.game = new TD.Game(level, { onEvent: (t, p, g) => this.handleEvent(t, p, g), lives: this.campaign.lives, echo: this.campaign.echoFor(level) });
       this.stealToastWave = -1; this.lastEscapeToast = 0;
+      this.levelDeaths = [...(level.deaths || [])]; // los relatos propios del nivel se gastan antes que los del bando
+      this.douseToastWave = -1; this.emberToastWave = -1; this.lastCrackle = -9; this.coldBuildToast = false; this._coldKey = null;
       this.renderer = new TD.Renderer(this.canvas, this.game);
       this.placing = null; this.selected = null; this.hover = null;
       this.livesAtLevelStart = this.game.lives;
@@ -553,6 +558,7 @@
       this.buildShop();
       this.refreshTowerPanel();
       this.refreshWavePanel();
+      this.refreshCold();
       this.updateHUD();
       this.hideOverlay();
       this.fitCanvas();
@@ -666,16 +672,21 @@
       TD.art.paintUnit($('#tp-avatar'), t.def, t.level);
       const nx = t.canUpgrade ? t.def.levels[t.level + 1] : null;
       const f1 = TD.util.fmt1;
-      const rows = [
+      const g = this.game, heat = t.isHeat, d = g.cold ? g.coldDelay : 0, tight = this.compact;
+      const coldRate = `${f1(st.rate / (1 + st.rate * d))}/s`; // la cadencia que le queda lejos del fuego
+      const rows = heat ? this.heatRows(t, nx) : [
         ['Daño', st.damage, nx && nx.damage],
         ['Alcance <small>casillas</small>', f1(st.range), nx && f1(nx.range)],
-        ['Cadencia', `${f1(st.rate)}/s`, nx && `${f1(nx.rate)}/s`],
+        // con frío, al lado va la cadencia fría; en el teléfono no cabe ahí y la dice la fila del calor
+        [d > 0 && !tight ? `Cadencia <small>con frío ${coldRate}</small>` : 'Cadencia', `${f1(st.rate)}/s`, nx && `${f1(nx.rate)}/s`],
       ];
+      if (g.cold && !heat) rows.push(['Calor', t.warm || !d ? 'Al calor' : tight ? `Tirita · ${coldRate}` : `Tirita: +${d === 0.5 ? '½' : f1(d)} s por ataque`, null, t.warm || !d ? 'warm' : 'cold']);
       if (st.splash) rows.push(['Área <small>casillas</small>', f1(st.splash), nx && f1(nx.splash)]);
       if (st.slow) rows.push(['Frena', `${Math.round(st.slow * 100)} % · ${f1(st.slowDuration)} s`, nx && `${Math.round(nx.slow * 100)} % · ${f1(nx.slowDuration)} s`]);
       if (t.def.pierce) rows.push(['Especial', 'Ignora la armadura', null, 'special']);
       if (t.def.detectsHidden) rows.push(['Especial', 'Detecta ocultos', null, 'special']);
       $('#tp-stats').innerHTML = rows.map(([k, v, n, cls]) => `<div class="tp-row${cls ? ' ' + cls : ''}"><span>${k}</span><b>${v}${n != null && String(n) !== String(v) ? ` <i class="next">→ ${n}</i>` : ''}</b></div>`).join('');
+      $('#tp-targeting').parentElement.classList.toggle('hidden', heat); // la que da calor no apunta a nadie
       for (const b of $('#tp-targeting').children) {
         const on = b.dataset.v === t.targeting;
         b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
@@ -685,7 +696,44 @@
       up.textContent = t.canUpgrade ? `Mejorar · ${t.upgradeCost}` : this.compact ? 'Máximo' : 'Nivel máximo';
       up.disabled = !t.canUpgrade || this.game.cans < t.upgradeCost;
       $('#btn-sell').textContent = this.compact ? `Vender +${t.sellValue}` : `Vender · +${t.sellValue}`;
-      $('#tp-record').textContent = `${plural(t.kills, 'baja', 'bajas')} · ${Math.round(t.damageDealt)} de daño`;
+      $('#tp-record').textContent = this.recordText(t);
+    }
+    recordText(t) { return t.isHeat ? 'No ataca: abriga a las que tiene cerca.' : `${plural(t.kills, 'baja', 'bajas')} · ${Math.round(t.damageDealt)} de daño`; }
+
+    /** Filas del panel para una unidad de calor: hasta dónde abriga, a cuántas y si la nieve la apagó. */
+    heatRows(t, nx) {
+      const g = this.game, tight = this.compact; // en el teléfono cada fila cabe en una línea: va lo mismo, dicho más corto
+      const count = (range) => { // casillas vecinas cuyo centro alcanza
+        let n = 0; const k = Math.ceil(range);
+        for (let r = -k; r <= k; r++) for (let c = -k; c <= k; c++) if ((c || r) && Math.hypot(c, r) * TD.TILE <= range * TD.TILE + 0.5) n++;
+        return n;
+      };
+      const tiles = (range, next) => {
+        const n = count(range);
+        if (tight) return next ? String(n) : `${n} casillas`;
+        return n === 8 ? 'las 8 de alrededor' : n === 20 ? '5×5 sin esquinas' : n === 24 ? '5×5' : `${n} casillas`;
+      };
+      const kept = g.towers.filter((o) => !o.isHeat && Math.hypot(o.x - t.x, o.y - t.y) <= t.rangePx + 0.5).length;
+      const rows = [
+        ['Calor', tiles(t.stats.range), nx && tiles(nx.range, true)],
+        ['Abriga', plural(kept, 'unidad', 'unidades')],
+      ];
+      if (t.stats.ember) rows.push(['Especial', tight ? 'Al rojo vivo' : 'Al rojo vivo: la nieve no la apaga', null, 'special']);
+      const left = Math.max(1, Math.ceil(t.dousedUntil - g.time));
+      if (!t.lit) rows.push(['Estado', tight ? `Apagada · ${left} s` : `Apagada · vuelve en ${left} s`, null, 'cold']);
+      return rows;
+    }
+
+    /** El chip del frío en la barra: solo en los niveles con frío; dice cuánto pesa ahora. */
+    refreshCold() {
+      const g = this.game, chip = $('#hud-cold');
+      if (!chip || !g) return;
+      chip.classList.toggle('hidden', !g.cold);
+      document.body.classList.toggle('has-cold', !!g.cold); // en los teléfonos más chicos, la barra y la tienda se aprietan para que quepa todo
+      if (!g.cold) return;
+      const d = g.coldDelay;
+      $('#hud-cold-n').textContent = d === 0.5 ? '+½' : `+${TD.util.fmt1(d)}`;
+      chip.title = `Frío: lejos del fuego, tus unidades tardan ${d === 0.5 ? '½' : TD.util.fmt1(d)} s más entre ataque y ataque`;
     }
 
     /* ------------------------------------------------------- panel oleada */
@@ -705,7 +753,7 @@
       const prev = $('#wave-preview');
       prev.innerHTML = Object.entries(counts).map(([id, n]) => {
         const e = TD.enemies[id];
-        return `<div class="pv ${e.steals != null ? 'thief' : ''}" title="${esc(e.name)}: ${esc(e.desc)}"><canvas class="avatar" width="48" height="36" data-look="${e.look}" data-pose="walk" data-enemy="${id}"></canvas><b>×${n}</b></div>`;
+        return `<div class="pv ${e.steals != null ? 'thief' : e.douses ? 'snow' : ''}" title="${esc(e.name)}: ${esc(e.desc)}"><canvas class="avatar" width="48" height="36" data-look="${e.look}" data-pose="walk" data-enemy="${id}"></canvas><b>×${n}</b></div>`;
       }).join('') + echoes.map((x) => `<div class="pv echo" title="${esc(x.label)}: alguien que fuiste. Si cruza, te cuesta una oportunidad."><canvas class="avatar" width="48" height="36" data-look="${x.look}" data-pose="walk" data-enemy="eco"></canvas><b>${esc(x.label)}</b></div>`).join('');
       this.paintAll(prev);
       $('#wave-text').textContent = show.text || '';
@@ -737,7 +785,14 @@
         $('#hud-lives').innerHTML = this.livesHTML(g.lives, g.faction);
         $('#hud-lives-n').innerHTML = `<span class="life">${g.faction.id === 'gatos' ? ICONS.paw : ICONS.star}</span><b>${g.lives}</b>`;
       }
-      if (this.selected && this.game.towers.includes(this.selected)) $('#tp-record').textContent = `${plural(this.selected.kills, 'baja', 'bajas')} · ${Math.round(this.selected.damageDealt)} de daño`;
+      if (this.selected && this.game.towers.includes(this.selected)) {
+        const t = this.selected;
+        $('#tp-record').textContent = this.recordText(t);
+        if (g.cold) { // el panel cuenta si está al calor, a cuántas abriga y cuánto le falta a un fuego apagado
+          const key = t.isHeat ? `${t.lit ? 'on' : Math.ceil(t.dousedUntil - g.time)}|${g.towers.length}` : `${t.warm ? 1 : 0}|${g.coldDelay}`;
+          if (this._coldKey !== key) { this._coldKey = key; this.refreshTowerPanel(); }
+        }
+      }
       this.refreshCountdown();
     }
 
@@ -758,7 +813,14 @@
       if (TD.nativo) TD.nativo.golpe(type); // en la app, el teléfono vibra con los golpes que importan
       const au = TD.audio;
       switch (type) {
-        case 'build': au.play('build'); this.refreshShop(); break;
+        case 'build':
+          au.play('build'); this.refreshShop();
+          // La primera que queda lejos del fuego en un nivel con frío: se avisa una vez qué le pasa.
+          if (game.cold && game.coldDelay > 0 && !payload.isHeat && !payload.warm && !this.coldBuildToast) {
+            this.coldBuildToast = true;
+            this.toast(`${payload.name} está lejos del fuego: tardará ${coldWords(game.coldDelay)} más entre ataque y ataque.`, 'wave', 5200);
+          }
+          break;
         case 'upgrade': au.play('upgrade'); this.refreshTowerPanel(); break;
         case 'sell': au.play('sell'); this.select(null); break;
         case 'shoot': { const gear = (payload.def.art || {}).gear; au.play(gear === 'honda' ? 'snap' : gear === 'cerbatana' || gear === 'pajita' ? 'blow' : 'shoot'); break; }
@@ -771,7 +833,10 @@
         case 'kill': au.play('kill'); break;
         case 'summon': au.play('summon'); break;
         case 'bonus': au.play('bonus'); break;
-        case 'waveStart': au.play('wave'); if (payload.text) this.toast(payload.text, 'wave'); this.refreshWavePanel(); this.syncMusic(); break;
+        case 'waveStart': au.play('wave'); if (payload.text) this.toast(payload.text, 'wave'); this.refreshWavePanel(); this.syncMusic(); this.noteWatchers(game); break;
+        case 'cold': this.onCold(payload, game); break;
+        case 'douse': this.onDouse(payload, game); break;
+        case 'stoke': if (game.time - this.lastCrackle >= 2) { this.lastCrackle = game.time; au.play('crackle'); } break;
         case 'waveClear': this.toast(`Oleada ${payload.wave.index + 1} completa: +${plural(payload.bonus, game.faction.currencyOne, game.faction.currency)}`, 'small'); this.refreshWavePanel(); this.syncMusic(); break;
         case 'spawn': if (payload.def.boss) this.syncMusic(); break;
         case 'leak': this.onLeak(payload); break;
@@ -810,6 +875,41 @@
         : `${who} llegó ${f.baseTo}... y no encontró nada que robar.`, 'wave', 4500);
     }
 
+    /** El frío cambió con la oleada: el chip lo dice siempre; el aviso, solo si la oleada no trae el suyo. */
+    onCold({ delay, prev }, game) {
+      this.refreshCold();
+      this.refreshTowerPanel();
+      const wave = game.waves[game.waveIndex];
+      if (wave && wave.text) return;
+      this.toast(delay > prev ? `El frío aprieta: lejos del fuego, ahora es ${coldWords(delay)} más entre ataque y ataque.`
+        : delay > 0 ? `El frío afloja: lejos del fuego, ahora es ${coldWords(delay)} más.` : 'El frío da una tregua: por ahora nadie tirita.', 'wave', 5000);
+    }
+
+    /** Un enemigo se sacudió la nieve sobre un fuego. Suena siempre; el aviso, uno por oleada. */
+    onDouse({ enemy, tower, resisted }, game) {
+      TD.audio.play('hiss');
+      if (this.selected === tower) this.refreshTowerPanel();
+      const fire = tower.def.base === 'fogata' ? 'la fogata' : 'el brasero', d = enemy.def;
+      if (resisted) {
+        if (this.emberToastWave === game.waveIndex) return;
+        this.emberToastWave = game.waveIndex;
+        this.toast(`${cap(fire)} de ${tower.name} está al rojo vivo: la nieve se hizo vapor.`, 'small', 3600);
+        return;
+      }
+      if (this.douseToastWave === game.waveIndex) return;
+      this.douseToastWave = game.waveIndex;
+      const secs = d.douses.time === 8 ? 'ocho segundos' : `${TD.util.fmt1(d.douses.time)} segundos`;
+      this.toast(`¡${cap(d.article || 'un')} ${d.name.toLowerCase()} apagó ${fire} de ${tower.name}! Vuelve a prender en ${secs}.`, 'wave', 4500);
+    }
+
+    /** La primera oleada en que un perro se sienta a mirar queda en la Crónica. */
+    noteWatchers(game) {
+      const ws = this.level.watchers;
+      if (!Array.isArray(ws) || !ws.length || game.currentWaveNumber < Math.min(...ws.map((w) => w.wave || 1))) return;
+      const f = game.faction;
+      this.campaign.logOnce('fieles', `En ${this.level.name}, unos perros se sentaron en la loma a mirar. No miraban la batalla: miraban ${f.id === 'gatos' ? 'las latas' : 'los sacos'}. Tenían la lengua afuera, como la cara de ${f.id === 'gatos' ? 'las latas' : 'los sacos'} del fondo.`, this.level.name);
+    }
+
     onEscape({ amount }) {
       if (amount <= 0) return;
       TD.audio.play('leak');
@@ -823,7 +923,13 @@
       TD.audio.play('leak');
       TD.anim.shake(2.6, 0.35); TD.anim.thump(30);
       const f = this.campaign.faction;
-      const entries = this.campaign.loseLives(lost, this.level.name, echo ? f.echoLeak(echo.name) : null);
+      const entries = this.campaign.loseLives(lost, this.level.name, echo ? f.echoLeak(echo.name) : null, this.levelDeaths);
+      // La primera oportunidad perdida en un nivel con frío: la Rueda se frena y aun así se vuelve.
+      if (this.game.cold && entries.length && !entries.some((en) => en.ninth)) {
+        this.campaign.logOnce('rueda', f.id === 'gatos'
+          ? 'La Rueda gira cada noche más despacio y, aun así, volviste. En el Clan nadie sabe qué pensar.'
+          : 'La Rueda gira cada noche más despacio y, aun así, hubo milagro. En la Colonia nadie sabe qué pensar.', this.level.name);
+      }
       for (const en of entries) {
         if (en.ninth) continue; // la novena tiene pantalla propia
         this.toast(`${cap(f.livesWord)} ${en.k} de 9 ${f.lostVerb}: «${en.text}»`, 'death');

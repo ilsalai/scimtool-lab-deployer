@@ -107,6 +107,7 @@
       if (def.base !== 'catapult') dx = -(tw.facing < 0 ? -1 : 1) * Math.round(rec);
       sx = 1 + 0.06 * rec; sy = 1 - 0.06 * rec;
     } else if (tw.engaged) state = 'windup';
+    else if (def.attack === 'heat' && !tw.lit) state = 'windup'; // apagada: con la herramienta en alto, a ver si vuelve a prender
 
     if (r.game.state === 'victory' && state !== 'pounce') {
       // Ganaron: brincan con los brazos en alto, cada una con su equipo (js/poses.js → 'cheer').
@@ -136,9 +137,13 @@
       flash = Math.max(flash, 1 - u * 1.6);
     }
 
-    const base = SPR.baseSprite(def.base, def.base === 'catapult' && tw.anim > 0.45 ? 1 : 0);
+    // El asiento de las que dan calor es su fuego: tres cuadros de llama (al rojo vivo en el nivel 3,
+    // con la brasa que la nieve no apaga), o las brasas frías si la nieve lo apagó.
+    const heat = def.attack === 'heat';
+    const fr = heat ? (tw.lit ? (tw.stats.ember ? 'e' : '') + (Math.floor(t * 8 + tw.seed) % 3) : 'off') : def.base === 'catapult' && tw.anim > 0.45 ? 1 : 0;
+    const base = SPR.baseSprite(def.base, fr);
     const unit = TD.poses.unit(def, tw.level, state, dip, sway);
-    const flip = tw.facing < 0 && def.base !== 'catapult';
+    const flip = tw.facing < 0 && def.base !== 'catapult' && !heat; // el fuego queda siempre a su derecha
     return { base, unit, flip, state, dx, dy, arc, lift, sx, sy, flash: Math.max(0, flash) };
   }
 
@@ -324,7 +329,7 @@
         // Sale volando tal como iba vestido: mismo casco, misma bufanda, mismo saco.
         const def = TD.enemies && TD.enemies[fx.enemy];
         let look = fx.look, spr;
-        if (def && TD.walkers) spr = TD.walkers.sprite(def, 1, look, !!fx.loot);
+        if (def && TD.walkers) spr = TD.walkers.sprite(def, 1, look, !!fx.loot || !!fx.snow);
         else { if (fx.loot && SPR.SPECIES[look + '_loot']) look += '_loot'; spr = SPR.walkSprite(look, 1); }
         if (fx.age < 0) { // el zarpazo que lo mató aún no cae: sigue en pie un instante
           r.blit(ctx, spr.cv, spr, Math.round(ax), Math.round(ay) + 5, fx.face < 0);
