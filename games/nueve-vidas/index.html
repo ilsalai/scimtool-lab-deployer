@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nueve Vidas</title>
+  <meta name="description" content="Tower defense de gatos y roedores en una tierra que evolucionó sin humanos. Nueve vidas, dos bandos, una Rueda.">
+  <meta name="theme-color" content="#17100b">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/menus.css">
+</head>
+<body>
+<div id="app" class="faction-gatos">
+  <header id="hud">
+    <div class="hud-left">
+      <button id="btn-menu" class="btn ghost small" title="Menú / pausa (Esc)" aria-label="Menú">☰<span class="lbl"> Menú</span></button>
+      <div class="char-chip">
+        <canvas id="hud-avatar" width="48" height="48"></canvas>
+        <div>
+          <div id="hud-name" class="chip-name">—</div>
+          <div id="hud-lives" class="lives" title="Tus nueve oportunidades"></div>
+          <div id="hud-lives-n" class="lives-n" title="Tus nueve oportunidades"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div id="hud-level" class="level-name">—</div>
+      <div class="hud-stats">
+        <div class="stat" id="stat-cans" title="Latas"><span id="cans-icon" class="ico"></span><span id="hud-cans">0</span></div>
+        <div class="stat" title="Oleada"><span class="lbl">Oleada</span><span id="hud-wave">0/0</span></div>
+        <div class="stat cold hidden" id="hud-cold" title="Frío"><span class="ico" aria-hidden="true">❄</span><span><span id="hud-cold-n">+1</span><span class="unit"> s</span></span></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button id="btn-pause" class="btn ghost small" title="Pausa (P)" aria-label="Pausa">❚❚</button>
+      <div class="speed" id="speed" title="Velocidad (+ / −)">
+        <button data-speed="1" class="active">×1</button>
+        <button data-speed="2">×2</button>
+        <button data-speed="3">×3</button>
+      </div>
+      <button id="btn-speed" class="btn ghost small" title="Velocidad" aria-label="Velocidad ×1">×1</button>
+      <button id="btn-sound" class="btn ghost small" title="Sonido (M)">♪ Sonido</button>
+      <claude-share data-solo-web></claude-share>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div id="canvas-wrap">
+      <canvas id="game" width="768" height="528"></canvas>
+      <div id="toasts"></div>
+    </div>
+    <aside id="sidebar">
+      <section class="panel" id="shop">
+        <h3 id="shop-title">Gatos</h3>
+        <div id="shop-cards" class="cards"></div>
+        <p class="hint" id="shop-hint">Elige una unidad y toca una casilla libre junto al camino. Para cancelar, toca de nuevo la tarjeta.</p>
+      </section>
+
+      <section class="panel hidden" id="tower-panel">
+        <div class="tp-head">
+          <canvas id="tp-avatar" width="64" height="64"></canvas>
+          <div><div id="tp-name" class="tp-name"></div><div id="tp-type" class="tp-type"></div></div>
+        </div>
+        <div id="tp-stats" class="tp-stats"></div>
+        <div class="field prio">
+          <span>Ataca <b id="tp-targeting-name"></b></span>
+          <div id="tp-targeting" class="seg" role="group" aria-label="A quién ataca primero">
+            <button type="button" data-v="first" data-name="al más adelantado" title="Al más adelantado" aria-label="Al más adelantado"><svg viewBox="0 0 16 16"><path d="M2 8h8M7 4.5 10.5 8 7 11.5M13.5 3v10"/></svg></button>
+            <button type="button" data-v="last" data-name="al más atrasado" title="Al más atrasado" aria-label="Al más atrasado"><svg viewBox="0 0 16 16"><path d="M14 8H6M9 4.5 5.5 8 9 11.5M2.5 3v10"/></svg></button>
+            <button type="button" data-v="strong" data-name="al más fuerte" title="Al más fuerte" aria-label="Al más fuerte"><svg viewBox="0 0 16 16"><path d="M8 2.2 13 4v4c0 3-2.1 4.9-5 5.8C5.1 12.9 3 11 3 8V4z"/><path d="M8 5.5v5M5.5 8h5"/></svg></button>
+            <button type="button" data-v="near" data-name="al más cercano" title="Al más cercano" aria-label="Al más cercano"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.6"/></svg></button>
+            <button type="button" data-v="loot" data-name="a los ladrones" title="A los ladrones primero" aria-label="A los ladrones primero"><svg viewBox="0 0 16 16"><path d="M6 2.5h4L9 5c2.8.8 4 3.4 4 5.6 0 2-2 3-5 3s-5-1-5-3C3 8.4 4.200 5.800 7 5z"/><path d="M6.300 5h3.400"/></svg></button>
+          </div>
+        </div>
+        <div class="tp-actions">
+          <button id="btn-upgrade" class="btn primary">Mejorar</button>
+          <button id="btn-sell" class="btn danger">Vender</button>
+        </div>
+        <p id="tp-record" class="hint"></p>
+      </section>
+
+      <section class="panel" id="wave-panel">
+        <h3 id="wave-title">Próxima oleada</h3>
+        <div id="wave-preview" class="preview"></div>
+        <p id="wave-text" class="wave-text"></p>
+        <div id="countdown" class="countdown"><div id="countdown-fill"></div></div>
+        <button id="btn-wave" class="btn primary big">Iniciar oleada</button>
+      </section>
+    </aside>
+  </main>
+
+  <div id="overlay" class="overlay hidden"></div>
+  <div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="42" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M8 40a24 24 0 0 0 24 18" fill="none" stroke="currentColor" stroke-width="4"/><path d="M26 58l6 0 -4 -6" fill="currentColor"/></svg><p>Gira el teléfono para jugar</p><button type="button" id="btn-rotate-skip" class="btn ghost">Jugar así</button></div></div>
+</div>
+
+<!-- Núcleo -->
+<script src="js/util.js"></script>
+<script src="js/nativo.js"></script>
+<script src="js/registry.js"></script>
+<!-- Contenido -->
+<script src="js/data/factions.js"></script>
+<script src="js/data/enemies.js"></script>
+<script src="js/data/towers.js"></script>
+<!-- Niveles: para agregar uno, copia js/levels/_plantilla.js y súmalo aquí -->
+<script src="js/levels/01-jardin-olvidado.js"></script>
+<script src="js/levels/02-autopista-rota.js"></script>
+<script src="js/levels/03-gran-despensa.js"></script>
+<script src="js/levels/04-patio-de-carga.js"></script>
+<script src="js/levels/05-rio-helado.js"></script>
+<script src="js/levels/11-terraplen.js"></script>
+<script src="js/levels/12-alcantarillas.js"></script>
+<script src="js/levels/13-tejado-del-templo.js"></script>
+<script src="js/levels/14-silo.js"></script>
+<script src="js/levels/15-acequia-helada.js"></script>
+<!-- Motor -->
+<script src="js/map.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/game.js"></script>
+<script src="js/campaign.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/poses.js"></script>
+<script src="js/walkers.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/art.js"></script>
+<script src="js/render.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/music.js"></script>
+<!-- Menús: letra propia, arte y escenas -->
+<script src="js/font.js"></script>
+<script src="js/menu-art.js"></script>
+<script src="js/menu-scenes.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/nube.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

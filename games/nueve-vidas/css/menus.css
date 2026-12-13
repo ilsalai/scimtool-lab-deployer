@@ -1,0 +1,647 @@
+/* Nueve Vidas · el retablo: los menús.
+ * Los menús son un cuento ilustrado en pixel art: detrás, una escena viva del
+ * mundo (js/menu-scenes.js); delante, hojas de pergamino, tablones y botones
+ * de madera pintada. Las texturas, los marcos y los iconos los genera
+ * js/menu-art.js y llegan aquí como variables --px-*; la letra de los rótulos
+ * la arma js/font.js.
+ *
+ * Reglas de la casa:
+ *   - --u es lo que mide en pantalla un píxel de arte de la interfaz (2 px).
+ *     Marcos y dibujos se amplían siempre por un número entero.
+ *   - La letra de píxeles se usa a 16, 24 o 32 px (8 px por cada píxel suyo).
+ *   - El texto largo va en serif sobre pergamino, de 14 px para arriba.
+ * Este archivo se carga después de style.css y no toca la disposición del
+ * HUD, del tablero ni del panel lateral: solo su acabado. */
+
+:root {
+  --u: 2px;
+  --pixel: "Nueve Vidas Pixel", ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", "Noto Serif", Georgia, Cambria, "Times New Roman", serif;
+  --ink: #2b1a0e;
+  --ink-2: #5b4127;
+  --ink-3: #7a5c3a;
+  --cream: #f6e7c1;
+  --paper: #f1e2bd;
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+/* Cada bando tiñe los menús: pintura de los botones, cintas, medallones y tinta de los títulos. */
+.faction-gatos {
+  --accent: #f1a53c; --accent-deep: #9a4c08;
+  --btn-main: var(--px-b-ambar); --btn-main-p: var(--px-b-ambar-p);
+  --cinta: var(--px-f-cinta-ambar); --medal: var(--px-m-gatos); --paw-on: var(--px-i-huella-ambar-b);
+}
+.faction-roedores {
+  --accent: #9bd36b; --accent-deep: #2f6a1c;
+  --btn-main: var(--px-b-verde); --btn-main-p: var(--px-b-verde-p);
+  --cinta: var(--px-f-cinta-verde); --medal: var(--px-m-roedores); --paw-on: var(--px-i-huella-verde-b);
+}
+
+/* ------------------------------------------------------------ iconos */
+.pxi {
+  display: inline-block; flex: none; width: 14px; height: 14px; vertical-align: middle;
+  background: center / 100% 100% no-repeat; image-rendering: pixelated;
+}
+.pxi-huella { background-image: var(--px-i-huella-ambar); }
+.pxi-milagro { background-image: var(--px-i-milagro); }
+.life.lost .pxi-huella { background-image: var(--px-i-huella-no); }
+.life.lost .pxi-milagro { background-image: var(--px-i-milagro-no); }
+.lives .life .pxi { display: block; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45)); }
+.lives .life.lost .pxi { filter: none; }
+.pxi-lata { background-image: var(--px-i-lata); }
+.pxi-semilla { background-image: var(--px-i-semilla); }
+.pxi-candado { width: 18px; height: 20px; background-image: var(--px-i-candado); }
+.pxi-estrella { width: 22px; height: 22px; background-image: var(--px-i-estrella); }
+.pxi-estrella.off { background-image: var(--px-i-estrella-no); }
+.pxi-estrellon { width: 42px; height: 42px; background-image: var(--px-i-estrellon); }
+.pxi-estrellon.off { background-image: var(--px-i-estrellon-no); }
+.pxi-c-born { width: 22px; height: 16px; background-image: var(--px-c-born); }
+.pxi-c-death { width: 18px; height: 18px; background-image: var(--px-c-death); }
+.pxi-c-ninth { width: 18px; height: 20px; background-image: var(--px-c-ninth); }
+.pxi-c-win { background-image: var(--px-c-win); }
+.pxi-c-war { width: 22px; height: 14px; background-image: var(--px-c-war); }
+.pxi-c-wheel { width: 22px; height: 22px; background-image: var(--px-c-wheel); }
+.pxi-c-echo { width: 18px; height: 18px; background-image: var(--px-c-echo); }
+.pxi-c-boss { width: 18px; height: 20px; background-image: var(--px-c-boss); }
+.pxi-c-fieles { width: 22px; height: 20px; background-image: var(--px-c-fieles); }
+.pxi-c-rueda { width: 22px; height: 22px; background-image: var(--px-c-rueda); }
+.paws { gap: 0; }
+.paws .pxi { width: 18px; height: 18px; background-image: var(--px-i-huella-no-b); }
+.paws .on .pxi { background-image: var(--paw-on); }
+/* Sobre pergamino, vidas y milagros llevan contorno (9×9 píxeles de arte): el ámbar solo se perdería. */
+.screen .lives .life .pxi { width: 18px; height: 18px; filter: none; }
+.screen .lives .pxi-huella { background-image: var(--px-i-huella-ambar-b); }
+.screen .lives .pxi-milagro { background-image: var(--px-i-milagro-b); }
+.screen .lives .life.lost .pxi-huella { background-image: var(--px-i-huella-no-b); }
+.screen .lives .life.lost .pxi-milagro { background-image: var(--px-i-milagro-no-b); }
+
+/* Rótulos con versión corta: la larga por defecto; la corta, en teléfonos angostos (más abajo). */
+.l-corto { display: none; }
+.counts i { font-style: normal; }
+
+/* ------------------------------------------------- telón y pantallas */
+.overlay {
+  padding: max(8px, var(--sat)) max(8px, var(--sar)) max(8px, var(--sab)) max(8px, var(--sal));
+  overflow: hidden; background: #0d0907; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* Pausa y victoria: detrás se sigue viendo el tablero, en penumbra. */
+.overlay[data-scene="tablero"] { background: rgba(16, 10, 7, 0.76); }
+.backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0907; }
+.backdrop canvas { position: absolute; bottom: 0; max-width: none; image-rendering: pixelated; }
+/* Luz en alta resolución sobre el pixel art, como en el tablero: resplandor del sol (o la luna) y viñeta. */
+.backdrop i {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at var(--glow-x, 50%) var(--glow-y, 40%), rgba(var(--glow-rgb, 255, 200, 120), 0.26), rgba(var(--glow-rgb, 255, 200, 120), 0) 32%),
+    radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(10, 6, 12, 0.5) 100%);
+}
+.overlay[data-veil] .backdrop i { background: rgba(16, 10, 8, 0.62); }
+/* En monitores grandes toda la interfaz de los menús se amplía vez y media (un píxel de arte pasa a 3 px
+   y la letra de rótulos a 24, 36 y 48). js/menu-scenes.js lee --z para hacer sus cuentas. */
+.overlay { --z: 1; }
+@media (min-width: 1700px) and (min-height: 950px) { .overlay { --z: 1.5; } }
+.overlay > .screen { position: relative; z-index: 1; zoom: var(--z); }
+/* Al cambiar de pantalla la hoja aparece en cuatro pasos. Sin desplazarla: la escena de detrás mide
+   dónde quedó cada pieza para acomodarse alrededor. */
+.overlay > .screen.entra { animation: entra 0.2s steps(4, end) both; }
+@keyframes entra { from { opacity: 0; } to { opacity: 1; } }
+
+/* Hoja de pergamino: el marco de nueve piezas hace el borde y el relleno. */
+.hoja, .screen {
+  box-sizing: border-box;
+  border: solid transparent; border-width: calc(8 * var(--u));
+  border-image: var(--px-f-hoja) 8 fill / calc(8 * var(--u)) / 0 repeat;
+  background: var(--paper) padding-box; border-radius: 0;
+  box-shadow: 0 calc(3 * var(--u)) 0 calc(-1 * var(--u)) rgba(0, 0, 0, 0.45);
+  color: var(--ink); image-rendering: pixelated;
+}
+/* Tablón de madera oscura, con clavos: los rótulos. */
+.tablon {
+  box-sizing: border-box;
+  border: solid transparent; border-width: calc(8 * var(--u));
+  border-image: var(--px-f-tablon) 8 fill / calc(8 * var(--u)) / 0 repeat;
+  background: #573a20 padding-box; color: var(--cream); image-rendering: pixelated;
+  box-shadow: 0 calc(3 * var(--u)) 0 calc(-1 * var(--u)) rgba(0, 0, 0, 0.45);
+}
+.screen {
+  width: min(760px, 100%); max-height: 100%; overflow: auto;
+  padding: calc(2 * var(--u)) calc(7 * var(--u)) calc(4 * var(--u));
+  font-family: var(--serif); font-size: 16px; line-height: 1.5;
+  scrollbar-width: thin; scrollbar-color: #a88556 transparent;
+}
+/* Pantallas-escenario: ocupan todo y reparten sus piezas sobre el telón. */
+.screen-menu, .screen-levels, .screen-wheel, .screen-born {
+  width: 100%; height: 100%; max-height: none; padding: 0;
+  border: 0; border-image: none; background: none; box-shadow: none;
+}
+
+/* ---------------------------------------------------------- tipografía */
+.screen h1, .screen h2, .screen h4, .screen .kicker, .overlay .btn, .screen .char-name, .screen .lc-name, .screen .lc-num,
+.screen .stats-grid b, .screen .opt-label, .screen kbd {
+  font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-style: normal; letter-spacing: 0;
+  -webkit-font-smoothing: none; text-transform: none;
+}
+.screen h2 { font-size: 24px; line-height: 30px; margin: 0 0 4px; color: var(--ink); }
+.screen h4 { font-size: 16px; line-height: 24px; margin: 0 0 4px; color: var(--accent-deep); }
+.screen p { margin: 0 0 10px; }
+.screen .lead { font-size: 17px; line-height: 1.5; }
+.screen .hint { font-size: 14px; line-height: 1.4; color: var(--ink-2); font-style: italic; margin: 6px 0 0; }
+.screen b { color: var(--ink); }
+/* La cinta: antetítulos en tela del color del bando, con los extremos en zigzag. */
+.screen .kicker {
+  display: inline-block; font-size: 16px; line-height: 20px; color: var(--ink); margin: 0 0 6px; white-space: nowrap;   /* 20 de alto: cabe el rabo de la g */
+  border: solid transparent; border-width: calc(2 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u));
+  border-image: var(--cinta) 2 5 3 5 fill / calc(2 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u)) / 0 repeat round;
+  padding: 0 calc(3 * var(--u));
+}
+
+/* ------------------------------------------------------------- botones
+ * Tablillas de madera con canto: nogal las normales, pintadas del color del
+ * bando las principales, rojas las que borran y de papel las discretas. */
+.overlay .btn {
+  font-size: 16px; line-height: 24px; white-space: nowrap; color: var(--cream); text-shadow: 0 2px 0 rgba(20, 10, 4, 0.65);
+  background: #573a20 padding-box; border-radius: 0; transition: none;   /* el color solo se ve si faltara el marco */
+  border: solid transparent; border-width: calc(4 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u));
+  border-image: var(--px-b-madera) 4 5 7 5 fill / calc(4 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u)) / 0 repeat;
+  padding: var(--u) calc(4 * var(--u)); min-height: 48px; image-rendering: pixelated;
+}
+.overlay .btn:hover:not(:disabled) { filter: brightness(1.1); }
+.overlay .btn:active:not(:disabled) { transform: none; border-image-source: var(--px-b-madera-p); padding-top: calc(2 * var(--u)); padding-bottom: 0; }
+.overlay .btn.primary { border-image-source: var(--btn-main); background-color: var(--accent); color: #2b1a0e; text-shadow: 0 2px 0 rgba(255, 255, 255, 0.3); }
+.overlay .btn.primary:active:not(:disabled) { border-image-source: var(--btn-main-p); }
+.overlay .btn.danger { border-image-source: var(--px-b-rojo); background-color: #b8323a; color: #fff1dc; }
+.overlay .btn.danger:active:not(:disabled) { border-image-source: var(--px-b-rojo-p); }
+.overlay .btn.ghost { border-image-source: var(--px-b-papel); background-color: #d9c08c; color: var(--ink); text-shadow: none; }
+.overlay .btn.ghost:active:not(:disabled) { border-image-source: var(--px-b-papel-p); }
+.overlay .btn.big { font-size: 24px; line-height: 36px; padding: var(--u) calc(9 * var(--u)); }
+.overlay .btn.big:active:not(:disabled) { padding-top: calc(2 * var(--u)); padding-bottom: 0; }
+.overlay .btn.small { padding: 0 calc(2 * var(--u)); min-height: 46px; min-width: 46px; }
+.overlay .btn:disabled { opacity: 0.55; filter: grayscale(0.7); }
+/* Foco visible sobre cualquier fondo: aro claro y, por fuera, aro oscuro. */
+.overlay .btn:focus-visible, .overlay .station:focus-visible { outline: 2px solid #fff6c9; outline-offset: 2px; box-shadow: 0 0 0 6px #2b1a0e; }
+.screen .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 2px; }
+/* Hojas con cuerpo y pie: si no cabe, se desliza el cuerpo; el pie (la cuenta y la acción principal)
+   es una fila aparte, así que nunca tapa nada. */
+.screen-intro, .screen-result, .screen-war, .stage-panel { display: flex; flex-direction: column; overflow: hidden; }
+.cuerpo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a88556 transparent; }
+.cuerpo[data-mas] { -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.pie {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px;
+  margin-top: 6px; padding-top: 6px; border-top: 2px dotted rgba(138, 106, 63, 0.6);
+}
+.screen .pie .btn-row { margin: 0; }
+.screen-intro .pie { justify-content: space-between; }
+.counts { display: flex; flex-wrap: wrap; gap: 2px 16px; font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-size: 16px; line-height: 22px; color: var(--ink-2); -webkit-font-smoothing: none; }
+.counts span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.counts .pxi { width: 18px; height: 18px; }
+.screen .counts .pxi-huella { background-image: var(--px-i-huella-ambar-b); }
+.screen .counts .pxi-milagro { background-image: var(--px-i-milagro-b); }
+
+/* ------------------------------------------------------ ficha del personaje */
+.screen .char-card { display: flex; align-items: center; gap: 12px; background: none; border: 0; border-radius: 0; padding: 0; margin: 6px 0; text-align: left; }
+.medal { flex: none; display: block; width: 80px; height: 80px; background: var(--medal) center / 100% 100% no-repeat; image-rendering: pixelated; }
+.screen .char-card .medal canvas, .medal canvas { display: block; width: 100%; height: 100%; border-radius: 0; background: none; box-shadow: none; }
+.char-card.big .medal { width: 160px; height: 160px; }
+.char-card.faded .medal { background-image: var(--px-m-gris); }
+.screen .char-card.faded .medal canvas { filter: grayscale(0.9) brightness(0.82); box-shadow: none; }
+.bust { flex: none; display: block; width: 48px; height: 48px; border: 2px solid #5b4127; background: #d9c08c; box-shadow: inset 0 0 0 2px #f1e2bd; }
+.screen .char-card .bust canvas, .bust canvas { display: block; width: 100%; height: 100%; border-radius: 0; background: none; box-shadow: none; }
+.screen .char-name { font-size: 24px; line-height: 30px; color: var(--ink); }
+.screen .char-sub { font-size: 14px; line-height: 1.35; color: var(--ink-2); font-style: italic; }
+.screen .char-card .lives { margin: 4px 0; gap: 1px; flex-wrap: wrap; }
+.screen .char-card.big .lives .life .pxi { width: 27px; height: 27px; }
+
+/* --------------------------------------------------------------- título */
+.screen-menu {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: start; gap: 10px;
+  overflow: auto; text-align: center; --lk: 4;
+}
+.title-block { display: grid; justify-items: center; gap: 8px; margin-top: clamp(4px, 4vh, 40px); }
+.logo { margin: 0; line-height: 0; }
+.logo canvas { display: block; width: calc(152px * var(--lk)); height: calc(36px * var(--lk)); image-rendering: pixelated; animation: logo-bob 4s steps(1, end) infinite; }
+@keyframes logo-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--lk) * 1px)); } }
+/* Texto sobre el arte: siempre con una placa detrás. */
+.tagline, .footnote {
+  margin: 0; padding: 4px 14px; max-width: min(820px, 100%);
+  background: linear-gradient(rgba(18, 10, 5, 0.3), rgba(18, 10, 5, 0.42)), var(--px-t-nogal) 0 0 / 128px 48px #452d18; color: var(--cream);
+  border: 2px solid #1c110a; box-shadow: inset 0 2px 0 rgba(255, 220, 160, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 2px 0 rgba(0, 0, 0, 0.4); image-rendering: pixelated;
+  font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 1.4;
+}
+.screen .footnote { align-self: end; margin: 0 0 4px; font-size: 14px; color: #e9d7ae; }
+.menu-board { width: min(440px, 100%); display: grid; gap: 10px; }
+.menu-card { padding: 0 calc(3 * var(--u)); text-align: left; }
+.menu-card .lead { margin: 4px 0; }
+.menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.menu-actions .btn.primary, .menu-actions .btn.wide { grid-column: 1 / -1; }
+.menu-actions button.ghost:last-child { grid-column: 1 / -1; justify-self: center; }
+/* Un enlace con cara de botón (la política de privacidad). */
+.overlay a.btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; cursor: pointer; }
+
+/* ------------------------------------------------------ mapa de niveles */
+.screen-levels { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; max-width: 1120px; }
+.map-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.map-title { padding: 0 calc(3 * var(--u)); min-width: 0; }
+.map-title .kicker { margin: 0 0 2px; }
+.screen .map-title h2 { color: var(--cream); text-shadow: 0 3px 0 #1c110a; margin: 0; }
+.map-head .char-card.chip {
+  flex: none; margin: 0 0 0 auto; padding: 0 calc(2 * var(--u)); gap: 10px;
+  border: solid transparent; border-width: calc(4 * var(--u)); border-image: var(--px-f-tarjeta) 4 fill / calc(4 * var(--u)) / 0 repeat;
+  background: var(--paper) padding-box; box-shadow: 0 calc(3 * var(--u)) 0 calc(-1 * var(--u)) rgba(0, 0, 0, 0.45);
+}
+.char-card.chip .char-name { font-size: 16px; line-height: 20px; }
+.char-card.chip .char-sub:not(.char-count) { display: none; }
+.screen .char-card.chip .lives { margin: 2px 0; flex-wrap: nowrap; }
+.map-sheet { display: flex; flex-direction: column; gap: 6px; overflow: auto; overscroll-behavior: contain; padding: 0 calc(2 * var(--u)); scrollbar-width: thin; scrollbar-color: #a88556 transparent; }
+.map-land { position: relative; flex: 1 0 auto; display: grid; align-content: center; padding: 16px 0 12px; }
+.map-trail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+.stations { position: relative; z-index: 1; display: grid; grid-template-columns: none; justify-items: center; align-items: start; gap: 8px 0; margin: 0 auto; width: 100%; }
+/* zigzag a dos alturas: cada estación ocupa dos medias columnas y se solapa a medias con la siguiente */
+.stations.zig { grid-auto-columns: minmax(calc(var(--sw) / 2), 1fr); grid-template-rows: auto auto; max-width: 1040px; }
+.stations.zig .station { grid-column: var(--c) / span 2; grid-row: 1; }
+.stations.zig .station:nth-child(even) { grid-row: 2; }
+/* en fila (teléfono apaisado), con las pares un poco más abajo. Las estaciones no se encogen: si hay
+   más capítulos que ancho, la fila entera se desliza de lado dentro de la hoja. */
+.map-land.row.slide { min-width: max-content; }
+/* Si la fila cabe, las estaciones se reparten el ancho (los nombres respiran); si no, miden lo suyo y se desliza. */
+.stations.row { grid-auto-flow: column; grid-auto-columns: minmax(calc(var(--sw) - 4px), 1fr); justify-content: center; gap: 0 4px; padding: 0 8px; box-sizing: border-box; }
+.stations.row .station:nth-child(even) { margin-top: 12px; }
+.stations.row .station { width: 100%; max-width: calc(var(--sw) + 28px); padding-left: 2px; padding-right: 2px; }
+.stations.row.slide { grid-auto-columns: max-content; gap: 0 6px; width: max-content; min-width: 100%; }
+.stations.row.slide .station { width: calc(var(--sw) + 6px); max-width: none; }
+/* de pie: dos columnas, bajando en zigzag */
+.stations.col { grid-template-columns: 1fr 1fr; max-width: 600px; }
+.stations.col .station { grid-row: var(--c) / span 2; grid-column: 1; }
+.stations.col .station:nth-child(even) { grid-column: 2; }
+.level-card.station {
+  display: grid; justify-items: center; align-content: start; gap: 8px; width: min-content; padding: 6px 4px 4px;
+  background: none; border: 0; border-radius: 0; color: var(--ink); text-align: center; font: inherit; transition: none;
+}
+.st-pic { position: relative; display: block; line-height: 0; }
+.st-pic canvas.art, .postal { display: block; width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); image-rendering: pixelated; opacity: 0; transition: opacity 0.3s; }
+.st-pic canvas.art.ready, .postal.ready { opacity: 1; }
+.station:hover:not(:disabled) { filter: none; transform: none; }
+.station:hover:not(:disabled) .st-pic, .station:focus-visible .st-pic { transform: translateY(-2px); filter: brightness(1.08); }
+.station:active:not(:disabled) .st-pic { transform: translateY(2px); }
+.screen .lc-num {
+  position: absolute; left: -8px; top: -8px; min-width: 28px; height: 28px; padding: 0 2px; box-sizing: border-box;
+  display: grid; place-items: center; font-size: 16px; line-height: 1; color: #2b1a0e;
+  background: var(--accent); border: 2px solid #2b1a0e; box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.22), inset 2px 2px 0 rgba(255, 255, 255, 0.4), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.st-stars { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); display: flex; padding: 0 2px; background: #2b1a0e; border: 2px solid #2b1a0e; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.st-stars .pxi { width: 22px; height: 22px; }
+.station .lock { position: absolute; inset: 0; display: grid; place-items: center; }
+.station .lock .pxi { width: 36px; height: 40px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45)); }
+.level-card.station.locked { opacity: 1; cursor: default; }
+.station.locked .st-pic canvas.art { filter: sepia(0.85) saturate(0.55) brightness(0.86) contrast(0.9); }
+.station.locked .lc-num { background: #c9b083; }
+.screen .lc-body { display: grid; justify-items: center; gap: 2px; }
+.station.won .lc-body { padding-top: 4px; }   /* sitio para la placa de estrellas, que cuelga del marco */
+.screen .lc-name { display: block; font-size: 16px; line-height: 20px; color: var(--ink); }
+.screen .lc-sub { display: block; font-size: 14px; line-height: 1.25; color: var(--ink-2); font-style: italic; margin: 0; }
+.screen .lc-meta { display: flex; justify-content: center; margin-top: 2px; }
+.station.locked .lc-name, .station.locked .lc-sub { color: var(--ink-3); }
+/* El personaje espera en la estación que toca. */
+.screen .st-token { position: absolute; left: -22px; bottom: -8px; width: 72px; height: 60px; pointer-events: none; animation: token-hop 1.2s steps(1, end) infinite; }
+@keyframes token-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.map-note { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; text-align: center; padding-bottom: 2px; }
+.screen .map-note .hint { margin: 0; flex: 1 1 320px; }
+/* Con la guerra ganada la nota trae un botón: se queda pegada al pie de la hoja aunque el mapa se deslice. */
+.map-note.won { position: sticky; left: 0; bottom: 0; z-index: 3; align-self: flex-start; width: 100%; box-sizing: border-box; padding-top: 4px; background: var(--px-t-pergamino) 0 0 / 192px 192px var(--paper); box-shadow: 0 -2px 0 rgba(120, 88, 44, 0.28); }
+
+/* -------------------------------------------- presentación de un nivel */
+.screen-intro { width: min(880px, 100%); }
+.intro-head { display: flex; gap: 16px; align-items: flex-start; margin: 6px 0 8px; }
+.postal { flex: none; }
+.intro-title { min-width: 0; }
+.screen .intro-title .hint { margin: 0 0 6px; }
+.screen .intro-title .lead { margin: 0; }
+.screen .two-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 6px 0; }
+.screen .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.screen .unit-chip {
+  display: grid; justify-items: center; gap: 0; min-width: 0; width: 112px; padding: 0 0 2px; font-size: 14px; line-height: 1.15; color: var(--ink-2); text-align: center;
+  border: solid transparent; border-width: calc(3 * var(--u)); border-image: var(--px-f-tarjeta) 4 fill / calc(4 * var(--u)) / 0 repeat;
+  background: #f7ecd0 padding-box; border-radius: 0;
+}
+.screen .unit-chip canvas { width: 96px; height: auto; margin: -2px 0; }
+.screen .unit-chip span { padding: 0 2px; }
+.screen .echo-note {
+  position: relative; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 2px 10px; font-size: 15px; margin: 14px auto 2px; border-radius: 0;
+  border: solid transparent; border-width: calc(4 * var(--u)); border-image: var(--px-f-tarjeta-osc) 4 fill / calc(4 * var(--u)) / 0 repeat; background: #e3cc9b padding-box;
+  box-shadow: 0 calc(2 * var(--u)) 0 calc(-1 * var(--u)) rgba(0, 0, 0, 0.3);
+}
+/* la chinche */
+.screen .echo-note::before { content: ""; position: absolute; left: 50%; top: -14px; width: 10px; height: 10px; margin-left: -5px; background: #b8323a; box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.3), inset 2px 2px 0 rgba(255, 255, 255, 0.45), 0 2px 0 rgba(0, 0, 0, 0.4); }
+/* el eco: la figura desvaída, con un filo azul de aparecido */
+.screen .echo-note canvas { width: 96px; height: 72px; flex: none; filter: saturate(0.5) drop-shadow(2px 0 0 #3f6aa8) drop-shadow(-2px 0 0 #3f6aa8) drop-shadow(0 2px 0 #3f6aa8) drop-shadow(0 -2px 0 #3f6aa8); }
+
+/* ---------------------------------------------------------------- pausa */
+.screen-pause { width: min(840px, 100%); }
+.screen .sign { text-align: center; font-size: 32px; line-height: 40px; letter-spacing: 4px; text-transform: uppercase; margin: 0 0 4px; text-shadow: 0 4px 0 rgba(138, 106, 63, 0.4); }
+.pause-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px 22px; align-items: start; }
+.btn-col { display: grid; gap: 6px; margin: 8px 0 4px; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 2px dotted rgba(138, 106, 63, 0.55); }
+.opt > .btn { flex: none; }
+.opt > .opt-label { min-width: 0; }
+.screen .opt-label { font-size: 16px; line-height: 20px; color: var(--ink); white-space: nowrap; }
+.opt.wide { flex-direction: column; align-items: stretch; gap: 2px; padding-bottom: 5px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.overlay .btn.tog { min-width: 124px; }
+
+/* -------------------------------------------------------------- victoria */
+.screen-result { width: min(860px, 100%); }
+.result-head { display: grid; justify-items: center; text-align: center; gap: 0; }
+.result-head .kicker { margin: 2px 0 6px; white-space: normal; }
+/* El titular: oro con doble contorno, estampado de golpe. */
+.screen .triunfo {
+  font-size: 48px; line-height: 60px; letter-spacing: 3px; text-transform: uppercase; margin: 6px 0 2px; color: #f6cf55;
+  /* contorno fino (medio píxel de la letra: no cierra los huecos) y canto grueso abajo */
+  --o: 0.0625em;
+  text-shadow: var(--o) 0 0 #22110a, calc(-1 * var(--o)) 0 0 #22110a, 0 calc(-1 * var(--o)) 0 #22110a, var(--o) var(--o) 0 #22110a, calc(-1 * var(--o)) var(--o) 0 #22110a,
+    var(--o) calc(-1 * var(--o)) 0 #22110a, calc(-1 * var(--o)) calc(-1 * var(--o)) 0 #22110a,
+    0 calc(2 * var(--o)) 0 #a06a17, var(--o) calc(2 * var(--o)) 0 #22110a, calc(-1 * var(--o)) calc(2 * var(--o)) 0 #22110a,
+    0 calc(3 * var(--o)) 0 #22110a, var(--o) calc(3 * var(--o)) 0 #22110a, calc(-1 * var(--o)) calc(3 * var(--o)) 0 #22110a, 0 calc(5 * var(--o)) 0 rgba(43, 26, 14, 0.25);
+  animation: triunfo 0.32s steps(4, end) both;
+}
+@keyframes triunfo { from { transform: scale(1.7); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Sello de tinta roja: la partida limpia. */
+.screen .sello {
+  display: inline-block; margin: 0 0 8px; padding: 2px 12px; color: #a8352c; border: 2px solid #a8352c; outline: 2px solid #a8352c; outline-offset: 2px;
+  font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-style: normal; font-size: 16px; line-height: 20px; letter-spacing: 2px; text-transform: uppercase; -webkit-font-smoothing: none;
+  animation: triunfo 0.32s steps(4, end) 1.1s both;
+}
+.screen .stars-big { display: flex; gap: 6px; margin: 4px 0 6px; font-size: 0; letter-spacing: 0; }
+.stars-big .pxi { width: 63px; height: 63px; }
+.stars-big .pxi:not(.off) { animation: star-pop 0.5s steps(5, end) both; }
+.stars-big .pxi:nth-child(1) { animation-delay: 0.3s; }
+.stars-big .pxi:nth-child(2) { animation-delay: 0.55s; }
+.stars-big .pxi:nth-child(3) { animation-delay: 0.8s; }
+@keyframes star-pop { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 60% { transform: scale(1.25) rotate(6deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.result-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; align-items: start; }
+.result-grid > :only-child { grid-column: 1 / -1; justify-self: center; }
+.screen .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 6px; }
+.screen .stats-grid div {
+  display: grid; justify-items: center; align-content: center; text-align: center; padding: 0 2px; border-radius: 0;
+  border: solid transparent; border-width: calc(4 * var(--u)); border-image: var(--px-f-tarjeta) 4 fill / calc(4 * var(--u)) / 0 repeat;
+  background: #f7ecd0 padding-box;
+}
+.screen .stats-grid b { font-size: 24px; line-height: 28px; color: var(--ink); }
+.screen .stats-grid span { font-size: 14px; line-height: 1.2; color: var(--ink-2); font-style: italic; }
+.screen .loot-line { background: none; border-radius: 0; border-top: 2px dotted rgba(138, 106, 63, 0.55); border-bottom: 2px dotted rgba(138, 106, 63, 0.55); padding: 4px 2px; margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
+.screen .loot-line b { color: var(--accent-deep); }
+.screen .outro { margin: 0; border-left: 4px solid var(--accent-deep); padding: 2px 0 2px 12px; font-style: italic; font-size: 16px; line-height: 1.5; color: var(--ink); }
+
+/* --------------------------------------------------- la Rueda y el nacer */
+.screen-wheel, .screen-born { display: flex; align-items: center; justify-content: flex-end; padding-right: clamp(0px, 3vw, 44px); overflow: hidden; }
+.stage-panel { width: min(540px, 52%); max-height: 100%; overflow: auto; padding: 0 calc(5 * var(--u)) calc(3 * var(--u)); font-family: var(--serif); scrollbar-width: thin; scrollbar-color: #a88556 transparent; }
+.screen .title.small { font-size: 32px; line-height: 40px; letter-spacing: 4px; text-transform: uppercase; color: var(--ink); text-shadow: 0 4px 0 rgba(138, 106, 63, 0.4); text-align: center; margin: 2px 0 4px; }
+.stage-panel { text-align: center; }
+.stage-panel .lead { text-align: left; }
+.stage-panel .char-card { justify-content: center; }
+.stage-panel .kicker { margin-top: 6px; }
+.stage-panel .btn-row { justify-content: center; }
+
+/* ----------------------------------------- guerra ganada y confirmación */
+.screen-war { width: min(700px, 100%); text-align: center; }
+.screen-war .char-card { justify-content: center; }
+.screen-war .btn-row, .screen-confirm .btn-row { justify-content: center; }
+.screen-war .kicker { margin-top: 6px; }
+/* quien gana la guerra lleva corona */
+.screen-war .medal { position: relative; margin-top: 22px; }
+.screen-war .medal::before { content: ""; position: absolute; left: 50%; top: -26px; width: 66px; height: 42px; margin-left: -33px; background: var(--px-c-war) center / 100% 100% no-repeat; image-rendering: pixelated; }
+.screen-confirm { width: min(520px, 100%); text-align: center; }
+.screen-confirm h2 { margin-top: 6px; }
+
+/* --------------------------------------------------------------- Crónica */
+.screen-chronicle, .screen-help { padding-top: 0; }
+.screen-chronicle { width: min(800px, 100%); }
+.screen .screen-head {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 calc(-7 * var(--u)) 8px; padding: 4px calc(7 * var(--u)) 2px;
+  background: var(--px-t-pergamino) 0 0 / 192px 192px var(--paper); border-bottom: 2px solid rgba(138, 106, 63, 0.6);
+}
+.screen .screen-head h2 { margin: 0; }
+.screen .chronicle { max-height: none; overflow: visible; padding: 0; }
+.chron-life { margin: 0 0 14px; }
+.screen .chron-inc { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: var(--accent-deep); }
+.chron-inc .bust { width: 48px; height: 48px; border-color: var(--accent-deep); }
+.screen .chron-entry { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0 0 0 10px; padding: 4px 0; border: 0; background: none; font-size: 16px; line-height: 1.45; color: var(--ink); }
+/* el hilo que une los hechos de una vida */
+.chron-entry::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(#b89862 0 4px, transparent 4px 8px); }
+.screen .chron-ico { position: relative; width: 28px; min-height: 24px; display: grid; place-items: center; background: var(--paper); color: inherit; }
+.screen .chron-entry.death > span:last-child { color: #5e2a20; }
+.screen .chron-entry.ninth > span:last-child, .screen .chron-entry.war > span:last-child { font-weight: 700; }
+.screen .chron-entry.echo > span:last-child { color: #2c4a78; }
+.screen .chron-entry.wheel > span:last-child, .screen .chron-entry.rueda > span:last-child { font-style: italic; }
+.screen .chron-entry.rueda > span:last-child { color: #2c4a78; }
+
+/* -------------------------------------------------------- cómo se juega */
+.screen-help { width: min(940px, 100%); }
+.screen .help { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 20px; }
+.help-item { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: start; }
+.help-pic {
+  display: grid; place-items: center; min-height: 96px; line-height: 0;
+  border: solid transparent; border-width: calc(4 * var(--u)); border-image: var(--px-f-tarjeta-osc) 4 fill / calc(4 * var(--u)) / 0 repeat; background: #e3cc9b padding-box;
+}
+.help-pic canvas { width: 96px; height: auto; }
+.help-pic canvas.art { width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); }
+.help-lives { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; }
+.help-lives .pxi { width: 28px; height: 28px; }
+.help-coins .pxi { width: 42px; height: 42px; }
+.help-coins { display: flex; gap: 8px; }
+.help-pic .eco canvas { filter: saturate(0.4) brightness(1.15) drop-shadow(0 0 3px #9cc6f2); }
+.screen .help-item p { margin: 0; font-size: 15px; line-height: 1.45; }
+.keycaps { display: grid; grid-template-columns: auto auto; gap: 4px; }
+.screen kbd { display: grid; place-items: center; width: 30px; height: 28px; font-size: 16px; line-height: 1; color: var(--ink); background: #f7ecd0; border: 2px solid #5b4127; box-shadow: 0 3px 0 #5b4127; }
+
+/* ---------------------------------------------------------- adaptación */
+/* Ventanas medianas: el rótulo a escala 3. */
+@media (max-width: 980px), (max-height: 700px) { .screen-menu { --lk: 3; } }
+@media (max-width: 640px) { .screen-menu { --lk: 2; } }
+
+/* Más alto que ancho (tableta en vertical): una sola columna y el panel de la Rueda abajo. */
+@media (max-aspect-ratio: 23/20) {
+  .screen-wheel, .screen-born { align-items: flex-end; justify-content: center; padding-right: 0; }
+  .stage-panel { width: min(620px, 100%); max-height: 56%; }
+  .pause-grid, .result-grid, .screen .help { grid-template-columns: minmax(0, 1fr); }
+  .screen .stats-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Teléfono en horizontal: poco alto. Dos columnas, letras de rótulo a 16 px, nada de aire de sobra. */
+@media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 800px) {
+  .screen { font-size: 14px; line-height: 1.4; padding: 0 calc(5 * var(--u)) calc(2 * var(--u)); }
+  .screen h2 { font-size: 16px; line-height: 22px; }
+  .screen .lead { font-size: 14px; line-height: 1.4; }
+  .screen .hint { font-size: 13px; margin-top: 4px; }
+  .screen p { margin-bottom: 6px; }
+  .overlay .btn.big { font-size: 16px; line-height: 24px; padding: var(--u) calc(8 * var(--u)); }
+  .screen .btn-row { margin-top: 6px; }
+  .pie { margin-top: 4px; padding-top: 4px; }
+  .counts { font-size: 16px; gap: 0 12px; }
+  .screen .char-name { font-size: 16px; line-height: 20px; }
+  .screen .char-sub { font-size: 13px; }
+  .screen .char-card { margin: 2px 0; gap: 10px; }
+  .char-card.big .medal { width: 120px; height: 120px; }
+  .screen .char-card.big .lives .life .pxi { width: 18px; height: 18px; }
+
+  /* título: rótulo a la izquierda, tablero a la derecha */
+  .screen-menu { --lk: 2; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); align-items: start; column-gap: 12px; row-gap: 6px; }
+  .title-block { grid-column: 1; grid-row: 1; margin-top: 4px; gap: 4px; }
+  .tagline { font-size: 13px; padding: 3px 10px; }
+  .menu-board { grid-column: 2; grid-row: 1 / span 3; align-self: center; justify-self: center; gap: 6px; width: min(400px, 100%); }
+  .screen .footnote { grid-column: 1; grid-row: 2; align-self: start; font-size: 13px; padding: 3px 10px; margin: 0; max-width: 360px; }
+  .menu-actions { gap: 8px; }
+
+  /* mapa */
+  .screen-levels { gap: 4px; }
+  .map-title { border-width: calc(4 * var(--u)) calc(8 * var(--u)); border-image-width: calc(8 * var(--u)); }
+  .map-title .kicker { display: none; }
+  .map-land { padding: 10px 0 2px; }
+  .level-card.station { gap: 6px; padding: 4px 2px 2px; }
+  .screen .lc-sub { font-size: 13px; }
+  .screen .map-note .hint { font-size: 13px; }
+  .screen .st-token { width: 54px; height: 45px; left: -18px; }
+
+  /* presentación: el relato a la izquierda (con el plano dentro), las fichas a la derecha, a tamaño real */
+  .screen-intro .cuerpo { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 2px 14px; align-content: start; }
+  .intro-head { display: block; margin: 2px 0; }
+  .intro-head .postal { float: left; margin: 4px 10px 2px 0; }
+  .intro-head .kicker { display: block; overflow: hidden; white-space: normal; margin-bottom: 4px; }   /* al lado del plano, no debajo */
+  .screen-intro .two-col { margin: 0; }
+  .screen .unit-chip { width: auto; min-width: 68px; font-size: 13px; border-width: calc(2 * var(--u)); border-image-width: calc(4 * var(--u)); }
+  .screen .unit-chip span { white-space: nowrap; }   /* un nombre largo ensancha su ficha en vez de cortarse */
+  .screen .unit-chip canvas { width: 48px; margin: 0; }
+  .screen .echo-note { grid-column: 1 / -1; margin-top: 12px; font-size: 13px; }
+  .screen .echo-note canvas { width: 48px; height: 36px; filter: saturate(0.5) drop-shadow(1px 0 0 #3f6aa8) drop-shadow(-1px 0 0 #3f6aa8) drop-shadow(0 1px 0 #3f6aa8) drop-shadow(0 -1px 0 #3f6aa8); }
+
+  /* pausa: ficha y opciones arriba, botones en fila abajo */
+  .screen .sign { font-size: 24px; line-height: 28px; margin: 0; }
+  .pause-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-rows: auto 1fr auto; grid-template-areas: "card opts" "hint opts" "btns btns"; gap: 2px 16px; }
+  .pause-main { display: contents; }
+  .pause-main .char-card { grid-area: card; }
+  .pause-main > .hint { grid-area: hint; align-self: start; }
+  .pause-opts { grid-area: opts; }
+  .btn-col { grid-area: btns; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 0; }
+  .screen .hint.fine { display: none; }
+  .opt { padding: 1px 0; }
+
+  /* victoria: titular y estrellas en una fila; datos y relato lado a lado */
+  .result-head { grid-template-columns: auto auto; justify-content: center; justify-items: center; align-items: center; column-gap: 18px; }
+  .screen .triunfo { grid-column: 1; grid-row: 1; font-size: 32px; line-height: 44px; margin: 4px 0 6px; }
+  .screen .stars-big { grid-column: 2; grid-row: 1; margin: 0; gap: 2px; }
+  .result-head .kicker { grid-column: 1 / -1; margin: 0 0 4px; }
+  .screen .sello { grid-column: 1 / -1; margin: 0 0 6px; }
+  .stars-big .pxi { width: 42px; height: 42px; }
+  .result-grid { gap: 4px 14px; }
+  .screen .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
+  .screen .stats-grid b { font-size: 16px; line-height: 20px; }
+  .screen .stats-grid span { font-size: 13px; line-height: 1.1; }
+  .screen .stats-grid div { border-width: calc(3 * var(--u)); border-image-width: calc(4 * var(--u)); }
+  .screen .outro { font-size: 14px; line-height: 1.4; }
+  .screen .loot-line { font-size: 13px; margin-bottom: 4px; padding: 2px; }
+
+  /* la Rueda */
+  .screen .title.small { font-size: 24px; line-height: 28px; margin: 0; }
+  .stage-panel { width: min(540px, 56%); padding: 0 calc(4 * var(--u)) calc(2 * var(--u)); }
+  .stage-panel .char-card.big .medal { width: 80px; height: 80px; }
+  .screen .stage-panel .char-card.big .lives .life .pxi { width: 18px; height: 18px; }
+  .stage-panel .kicker { margin-top: 2px; }
+
+  /* crónica y ayuda */
+  .screen .screen-head { margin: 0 calc(-5 * var(--u)) 6px; padding: 2px calc(5 * var(--u)) 0; }
+  .screen .chron-entry { font-size: 14px; padding: 2px 0; }
+  .screen .help-item p { font-size: 14px; line-height: 1.4; }
+}
+/* Teléfono angosto (los de 4 pulgadas, o una ventana partida): rótulos cortos y lo justo en cada hoja. */
+@media (orientation: landscape) and (max-width: 720px) {
+  .l-largo { display: none; }
+  .l-corto { display: inline; }
+  .tagline { display: none; }
+  .screen .lc-sub { display: none; }
+  .map-note.won .hint { display: none; }
+  .map-head .char-card.chip .char-count { display: none; }
+  .screen .opt-label { white-space: normal; line-height: 18px; }
+  .overlay .btn { padding-left: calc(2 * var(--u)); padding-right: calc(2 * var(--u)); }
+  .overlay .btn.tog { min-width: 0; }
+  /* título: la ficha, sin renglones de más */
+  .menu-card .char-sub:not(.char-count) { display: none; }
+  /* presentación: el plano ya se vio en el mapa; aquí cede el sitio al relato */
+  .intro-head .postal { display: none; }
+  .intro-head .kicker { display: inline-block; }
+}
+/* Angosto o muy bajo: en la pausa los tres botones van bajo la ficha, no en una fila que se sale. */
+@media (orientation: landscape) and (max-width: 720px), (orientation: landscape) and (max-height: 380px) {
+  .pause-grid { grid-template-areas: none; grid-template-rows: auto; gap: 2px 12px; }
+  .pause-main { display: block; }
+  .pause-main > .hint, .pause-main .char-sub { display: none; }
+  .btn-col { display: grid; gap: 4px; margin: 2px 0 0; }
+  .pause-main .char-card, .pause-opts, .btn-col { grid-area: auto; }
+}
+/* Poco alto: el mapa se queda con las estaciones y su rótulo. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .screen .lc-sub { display: none; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .map-note > .hint { display: none; }
+  .map-land { padding: 4px 0 0; }
+  .map-sheet { gap: 2px; }
+  .stations.row .station:nth-child(even) { margin-top: 4px; }
+  .map-note.won .btn { min-height: 40px; padding-top: 4px; padding-bottom: 6px; }
+}
+/* Con la guerra ganada el pie del mapa trae un botón más: en el teléfono cede la nota general. */
+@media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 800px) {
+  .map-note.won .hint:first-child { display: none; }
+}
+
+/* Dedo, no ratón: nada que se toque mide menos de 44 px. */
+@media (pointer: coarse) {
+  .overlay .btn, .overlay .btn.small { min-height: 48px; min-width: 48px; }
+}
+/* Menos movimiento: nada se anima ni hace transición en los menús (las escenas de fondo ya se quedan quietas en js). */
+@media (prefers-reduced-motion: reduce) {
+  .overlay *, .overlay *::before, .overlay *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============================================================== el tablero
+ * El HUD, el panel lateral y los avisos, con el mismo acabado: nogal, bronce
+ * y pergamino (los colores base están en style.css). Solo cambian fondos y
+ * bordes del mismo grosor; ni una medida de la disposición. */
+#hud {
+  background: linear-gradient(rgba(18, 10, 5, 0.25), rgba(18, 10, 5, 0.5)), var(--px-t-nogal) 0 0 / 128px 48px #452d18;
+  border-bottom-color: #1c110a; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.4), inset 0 2px 0 rgba(255, 220, 160, 0.14); image-rendering: pixelated;
+}
+#canvas-wrap { background: radial-gradient(ellipse at center, #2c1d12, #0e0906); }
+#sidebar { background: linear-gradient(rgba(12, 7, 4, 0.62), rgba(12, 7, 4, 0.62)), var(--px-t-nogal) 0 0 / 128px 48px #2c1c0f; border-left-color: #1c110a; image-rendering: pixelated; }
+#sidebar .panel { background: rgba(58, 39, 24, 0.92); border-color: #1c110a; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.12), inset 0 -3px 0 rgba(0, 0, 0, 0.25); }
+#hud .btn.ghost, #sidebar .btn.ghost { background: rgba(28, 17, 10, 0.5); border-color: rgba(255, 226, 170, 0.22); border-radius: 4px; }
+.char-chip canvas { background: #5a3d24; box-shadow: 0 0 0 2px var(--accent), 0 0 0 3px #1c110a; }
+.speed { border-color: rgba(255, 226, 170, 0.22); border-radius: 4px; background: rgba(28, 17, 10, 0.5); }
+.card { background: linear-gradient(#4a3320, #3a2718); border-color: #1c110a; border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.28); }
+.card.active { background: linear-gradient(#6b4a2a, #523820); outline-color: var(--accent); }
+.card .hotkey { border-color: rgba(255, 226, 170, 0.25); border-radius: 2px; background: rgba(28, 17, 10, 0.5); }
+.card-cost .pxi, .ico .pxi { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5)); }
+.tp-head canvas { background: #5a3d24; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.field select { border-radius: 4px; }
+#sidebar .btn, #hud .btn { border-radius: 4px; }
+#sidebar .btn.primary { border-color: #1c110a; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.25); }
+#sidebar .btn.danger { background: #8b2029; border-color: #1c110a; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 0 rgba(0, 0, 0, 0.3); color: #fff1dc; }
+.countdown { border-radius: 0; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px #1c110a; }
+.pv { border-radius: 4px; background: rgba(28, 17, 10, 0.55); }
+#game { border-radius: 4px; box-shadow: 0 0 0 2px #1c110a, 0 0 0 4px #573a20, 0 0 0 5px #1c110a, 0 12px 40px rgba(0, 0, 0, 0.55); }
+/* Los avisos son tiras de pergamino: la voz del cuento sobre el tablero. */
+.toast { background: #f1e2bd; color: #2b1a0e; border-color: #8a6a3f; border-radius: 2px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px #f7ecd0; font-family: var(--serif); }
+.toast.death { background: #f3d6c8; border-color: #a8352c; }
+.toast.wave { border-color: var(--accent-deep, #9a4c08); }
+/* El aviso de girar el teléfono, con la letra y el botón de los menús. */
+#rotate { background: radial-gradient(ellipse at 50% 42%, #2c1d12, #0e0906 75%); }
+#rotate p { font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-size: 16px; line-height: 24px; letter-spacing: 0; -webkit-font-smoothing: none; color: var(--cream); }
+#rotate .btn {
+  font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-size: 16px; line-height: 24px; letter-spacing: 0; -webkit-font-smoothing: none; color: var(--ink);
+  border: solid transparent; border-width: calc(4 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u)); border-radius: 0;
+  border-image: var(--px-b-papel) 4 5 7 5 fill / calc(4 * var(--u)) calc(5 * var(--u)) calc(7 * var(--u)) / 0 repeat;
+  background: #d9c08c padding-box; padding: var(--u) calc(4 * var(--u)); min-height: 48px; image-rendering: pixelated;
+}
+/* Rótulos del tablero con la letra de píxeles, donde sobra sitio. */
+#hud .level-name, #shop-title, #sidebar .tp-name { font-family: var(--pixel); font-weight: 800; font-synthesis: none; font-size: 16px; letter-spacing: 0; -webkit-font-smoothing: none; }
+#shop-title { text-transform: none; color: var(--gold); }

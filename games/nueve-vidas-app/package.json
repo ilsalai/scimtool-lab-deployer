@@ -1,0 +1,29 @@
+{
+  "name": "nueve-vidas-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Envoltorio de Capacitor para publicar Nueve Vidas en App Store y Google Play. El juego vive en ../nueve-vidas.",
+  "scripts": {
+    "preparar": "node scripts/preparar-www.mjs",
+    "sync": "npm run preparar && npx cap sync",
+    "ios": "npm run sync && npx cap open ios",
+    "android": "npm run sync && npx cap run android",
+    "recursos": "npx capacitor-assets generate --ios --android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/preferences": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

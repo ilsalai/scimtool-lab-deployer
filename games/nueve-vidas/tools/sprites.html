@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nueve Vidas · hoja de sprites</title>
+<style>
+  body { margin: 0; padding: 16px; background: #2a3a2e; color: #eef2e6; font: 13px system-ui, sans-serif; }
+  h2 { margin: 18px 0 8px; font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; background: #5f8f52; border-radius: 6px; padding: 4px; }
+  figure.dark { background: #3a4a4a; }
+  figcaption { font-size: 11px; color: #eef2e6; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<h1>Hoja de sprites</h1>
+<p>Todos los sprites se generan por código (js/sprites.js; los enemigos con su equipo, en js/walkers.js). Aquí se ven ampliados para revisar el arte. Añade <code>?z=6</code> a la URL para cambiar el aumento.</p>
+<div id="out"></div>
+<script src="../js/util.js"></script>
+<script src="../js/registry.js"></script>
+<script src="../js/data/factions.js"></script>
+<script src="../js/data/enemies.js"></script>
+<script src="../js/pixel.js"></script>
+<script src="../js/sprites.js"></script>
+<script src="../js/walkers.js"></script>
+<script>
+  const Z = Number((location.search.match(/z=(\d+)/) || [])[1]) || 4;
+  const S = TD.sprites, out = document.getElementById('out');
+  function section(title) {
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    const r = document.createElement('div'); r.className = 'row'; out.appendChild(r);
+    return r;
+  }
+  function show(row, px, label, dark, z = Z) {
+    const b = px.bbox();
+    const src = px.toCanvas();
+    const cv = document.createElement('canvas');
+    cv.width = (b.w + 2) * z; cv.height = (b.h + 2) * z;
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, b.x - 1, b.y - 1, b.w + 2, b.h + 2, 0, 0, cv.width, cv.height);
+    const fig = document.createElement('figure'); if (dark) fig.className = 'dark';
+    fig.appendChild(cv);
+    const cap = document.createElement('figcaption'); cap.textContent = label; fig.appendChild(cap);
+    row.appendChild(fig);
+  }
+  const cats = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'cat');
+  const rods = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'rodent');
+  let r = section('Gatos sentados (reposo y ataque)');
+  for (const k of cats) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { attack: true, mouth: true, sway: 1 }), k + ' atk'); }
+  r = section('Roedores sentados (reposo y ataque)');
+  for (const k of rods) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { attack: true, mouth: true, sway: 1 }), k + ' atk'); }
+  r = section('Gatos caminando');
+  for (const k of cats) for (let f = 0; f < 4; f += (k === 'tabby' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
+  r = section('Roedores caminando');
+  for (const k of rods) for (let f = 0; f < 4; f += (k === 'mouse' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
+  // Los enemigos tal como salen al tablero: la receta está en js/data/enemies.js (art) y el dibujo en js/walkers.js.
+  r = section('Enemigos con su equipo');
+  const W = TD.walkers, foes = Object.values(TD.enemies);
+  for (const e of foes) {
+    const tag = `${e.name.split(' ').slice(0, 2).join(' ')} · ${e.art ? e.art.role : 'sin receta'}`;
+    for (let f = 0; f < 4; f++) show(r, W.build(e, f), f ? `paso ${f}` : tag, e.echoTemplate);
+    if (e.steals != null) for (const f of [0, 2]) show(r, W.build(e, f, null, true), 'con botín ' + f);
+    if (e.douses) for (const f of [0, 2]) show(r, W.build(e, f, null, true), 'con nieve ' + f);
+  }
+  for (const f of [0, 1]) show(r, W.mound(TD.enemies.topo, f).px, 'topo bajo tierra ' + f);
+  r = section('Ecos: la misma alma con cada aspecto que pudo tener');
+  for (const [id, f] of [['eco-gato', 'gatos'], ['eco-roedor', 'roedores']]) for (const l of TD.factions[f].looks) show(r, W.build(TD.enemies[id], 0, l.look), 'eco · ' + l.look, true);
+  r = section('Enemigos a tamaño de juego (×2 y ×3)');
+  for (const z of [2, 3]) for (const e of foes) { show(r, W.build(e, 0), e.id, false, z); if (e.steals != null) show(r, W.build(e, 2, null, true), 'con botín', false, z); if (e.douses) show(r, W.build(e, 2, null, true), 'con nieve', false, z); }
+  r = section('Perros: los Fieles (sentados y caminando)');
+  const dogs = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'dog');
+  for (const k of dogs) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { mouth: true, sway: 1 }), k + ' jadea'); }
+  for (const k of dogs) for (let f = 0; f < 4; f += 2) show(r, S.walk(k, f), k + ' ' + f);
+  r = section('Fuego');
+  for (const k of ['brasero', 'fogata']) for (let f = 0; f < 3; f++) show(r, S.base(k, f).px, k + ' ' + f);
+  r = section('Invierno');
+  for (let i = 0; i < 3; i++) show(r, S.tree(i * 5 + 1, 'nevado'), 'pino nevado');
+  show(r, S.pine(4), 'pino'); show(r, S.snowy(S.car(2)), 'auto nevado'); show(r, S.snowy(S.rubble(2)), 'escombros nevados');
+  show(r, S.snowy(S.crate(1)), 'cajas nevadas'); show(r, S.snowy(S.sacks(1)), 'sacos nevados'); show(r, S.snowy(S.lamp(1).px), 'farol nevado'); show(r, S.snowy(S.bush(2)), 'arbusto nevado');
+  // Capítulo 5 · El Invierno Largo: las dos que dan calor en su asiento (los tres cuadros de llama y el
+  // apagado), los que bajan con nieve, la hoguera del mapa, el Molino del margen y los Fieles bajo la nevada.
+  r = section('Capítulo 5: el frío');
+  const onSeat = (look, kind, fr) => {
+    const b = S.base(kind, fr), u = S.sit(look, {}), p = new TD.px.Px(96, 96).origin(48, 80);
+    p.blit(b.px, -b.px.ox, -b.px.oy); p.blit(u, b.seatX - u.ox, b.seatY - u.oy);
+    return p;
+  };
+  for (const [look, kind] of [['persa', 'brasero'], ['chinchilla', 'fogata']]) for (const fr of [0, 1, 2, 'e0', 'off']) show(r, onSeat(look, kind, fr), `${look} · ${kind} ${fr === 'off' ? 'apagado' : fr === 'e0' ? 'al rojo vivo' : fr}`, true);
+  for (const id of ['lemming', 'montes']) for (const f of [0, 2]) { show(r, W.build(TD.enemies[id], f, null, true), `${id} con nieve ${f}`, true); show(r, W.build(TD.enemies[id], f), `${id} sin nieve ${f}`, true); }
+  for (let f = 0; f < 3; f++) show(r, S.hoguera(f), 'hoguera ' + f, true);
+  for (let f = 0; f < 6; f++) show(r, S.molino(f), 'molino ' + f, true);
+  for (const k of ['mastin', 'pastor', 'galgo']) show(r, S.snowy(S.sit(k, {}), 7), k + ' nevado', true);
+  r = section('Asientos y proyectiles');
+  for (const k of ['post', 'rock', 'stump', 'mound', 'tallrock', 'catapult']) show(r, S.base(k, 0).px, k);
+  show(r, S.base('catapult', 1).px, 'catapult 1');
+  for (const k of ['piedra', 'bellota', 'nuez', 'dardo', 'sardina']) show(r, S.projectile(k), k);
+  r = section('Escenario');
+  for (const t of ['verde', 'oliva', 'dorado', 'interior']) show(r, S.tree(3, t), 'árbol ' + t);
+  show(r, S.tree(9, 'verde'), 'árbol b'); show(r, S.rubble(1), 'escombros'); show(r, S.car(1), 'auto'); show(r, S.car(5), 'auto b');
+  show(r, S.lamp(1).px, 'farol'); show(r, S.antenna(1).px, 'antena'); show(r, S.pipe(), 'tubería', true); show(r, S.chimney(), 'chimenea');
+  show(r, S.bush(2), 'arbusto'); show(r, S.shelf(3), 'góndola', true); show(r, S.shelf(4), 'góndola b', true); show(r, S.crate(1), 'cajas'); show(r, S.sacks(1), 'sacos');
+  show(r, S.spawn('burrow'), 'madriguera'); show(r, S.spawn('breach'), 'brecha');
+  show(r, S.exit('despensa', '#f1a53c'), 'Despensa'); show(r, S.exit('granero', '#9bd36b'), 'Granero');
+  show(r, S.mound(0), 'montículo');
+</script>
+</body>
+</html>

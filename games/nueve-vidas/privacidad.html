@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Política de privacidad · Nueve Vidas</title>
+  <meta name="description" content="Nueve Vidas no recopila ni envía datos: la partida y los ajustes se guardan solo en tu dispositivo.">
+  <meta name="theme-color" content="#17100b">
+  <!-- Página suelta: no depende de css/style.css ni de internet, para que se lea igual dentro de la app,
+       sin conexión, y desde la dirección pública que piden las tiendas.
+       Lo marcado con data-pendiente lo completa quien publica el juego; lo marcado con data-solo-web
+       no viaja a la app (nueve-vidas-app/scripts/preparar-www.mjs lo quita y avisa de lo pendiente). -->
+  <style>
+    :root { color-scheme: dark; --bg: #17100b; --panel: #2f2015; --line: rgba(255, 226, 170, 0.14); --text: #f6e7c1; --muted: #c9b48f; --accent: #f1a53c; --gold: #f1c74c; }
+    * { box-sizing: border-box; }
+    /* La página se desplaza dentro de <body>, no con la ventana: dentro de la app de iOS el
+       desplazamiento de la ventana está apagado para que el juego no rebote, y esta página quedaría
+       clavada arriba. Los márgenes seguros llegan igual que en el juego (variable de la app o env()). */
+    html { background: var(--bg); height: 100%; overflow: hidden; }
+    body {
+      margin: 0; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none; outline: none;
+      background: var(--bg); color: var(--text);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+      padding: max(20px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) max(20px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+               max(28px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))) max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+    }
+    main { max-width: 680px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 30px; }
+    .kicker { color: var(--accent); text-transform: uppercase; letter-spacing: 0.14em; font-size: 12px; font-weight: 700; margin: 0 0 4px; }
+    h1 { font-size: 28px; line-height: 1.15; margin: 0 0 4px; color: var(--gold); }
+    h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 26px 0 6px; }
+    p, ul { margin: 0 0 10px; }
+    ul { padding-left: 20px; }
+    .fecha { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    .resumen { font-size: 18px; line-height: 1.5; border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 0 0 6px; }
+    .pendiente { background: rgba(241, 165, 60, 0.18); border: 1px dashed var(--accent); border-radius: 6px; padding: 0 6px; }
+    a { color: var(--accent); }
+    .volver { display: inline-block; margin-top: 18px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; font-weight: 700; text-decoration: none; color: var(--text); }
+    @media (max-width: 520px) { main { padding: 20px 18px 24px; } h1 { font-size: 24px; } }
+  </style>
+</head>
+<body tabindex="-1">
+<main>
+  <p class="kicker">Nueve Vidas</p>
+  <h1>Política de privacidad</h1>
+  <p class="fecha">Última actualización: 13 de diciembre de 2026</p>
+
+  <p class="resumen">Nueve Vidas no recopila ningún dato tuyo. No tiene cuentas, anuncios ni herramientas de medición, y no envía nada a ningún servidor.</p>
+
+  <h2>Qué guarda el juego y dónde</h2>
+  <ul>
+    <li>Tu partida: el personaje, sus vidas, el progreso de los dos bandos y la Crónica.</li>
+    <li>Tus ajustes: sonido, música, efectos visuales y sacudida.</li>
+  </ul>
+  <p>Todo queda guardado en tu dispositivo y en ningún otro lugar. Nosotros no lo recibimos ni podemos verlo.</p>
+
+  <h2>Copias de seguridad</h2>
+  <p>Si tu teléfono hace copias de seguridad en la nube, la partida puede viajar dentro de ellas, según cómo lo tengas configurado. Esas copias las maneja el servicio de copias de tu teléfono, no nosotros: aquí no llega nada.</p>
+
+  <h2>Permisos</h2>
+  <p>El juego no pide acceso a tu ubicación, tu cámara, tu micrófono, tus contactos, tus fotos ni a nada parecido.</p>
+
+  <h2>Menores</h2>
+  <p>No recopilamos datos de nadie, tampoco de menores.</p>
+
+  <h2>Borrar tus datos</h2>
+  <p>«Nueva partida» borra la partida guardada. Desinstalar el juego borra todo lo demás.</p>
+
+  <section data-solo-web>
+    <h2>Si juegas en el navegador</h2>
+    <p>La partida se guarda en el almacenamiento de tu navegador y se borra si limpias los datos del sitio. Como con cualquier página web, el servicio que la aloja ve la dirección de internet desde la que la abres; nosotros no la vemos ni la guardamos.</p>
+    <p>La versión publicada como artefacto en claude.ai guarda además la partida en tu cuenta de ese servicio, para que la sigas en otro dispositivo. Esa copia se rige por las condiciones de claude.ai.</p>
+  </section>
+
+  <h2>Cambios</h2>
+  <p>Si una versión futura añade compras, anuncios o sincronización entre dispositivos, esta política se actualizará antes de publicarla.</p>
+
+  <h2>Quién responde</h2>
+  <p>Nueve Vidas es un juego de <span class="pendiente" data-pendiente="responsable">[nombre de quien publica el juego]</span>. Para cualquier duda sobre esta política: <span class="pendiente" data-pendiente="contacto">[correo de contacto del juego]</span>.</p>
+
+  <a class="volver" id="volver" href="index.html">← Volver al juego</a>
+</main>
+<script>
+  // El foco va a la página para que las teclas (flechas, AvPág, espacio) la desplacen sin tener que tocarla antes.
+  document.body.focus({ preventScroll: true });
+  // Si se llegó desde el juego, «Volver» regresa a donde se estaba en vez de cargarlo de nuevo.
+  // Si se llegó desde otro sitio (la ficha de una tienda, un buscador), el enlace lleva al juego.
+  document.getElementById('volver').addEventListener('click', function (e) {
+    var carpeta = location.href.split(/[?#]/)[0].replace(/[^\/]*$/, '');
+    if (history.length > 1 && document.referrer.indexOf(carpeta) === 0) { e.preventDefault(); history.back(); }
+  });
+</script>
+</body>
+</html>

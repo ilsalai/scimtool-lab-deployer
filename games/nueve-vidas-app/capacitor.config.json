@@ -1,0 +1,28 @@
+{
+  "appId": "io.github.CAMBIA-ESTO.nuevevidas",
+  "appName": "Nueve Vidas",
+  "webDir": "www",
+  "backgroundColor": "#17100b",
+  "ios": {
+    "scrollEnabled": false,
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 3000,
+      "backgroundColor": "#17100b",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "hidden": true
+    }
+  }
+}
