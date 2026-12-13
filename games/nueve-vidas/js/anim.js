@@ -312,9 +312,11 @@
       }
       case 'ko': { // el caído sale despedido en contra del golpe, girando, y se desvanece
         if (fx.hidden) return true;
-        let look = fx.look;
-        if (fx.loot && SPR.SPECIES[look + '_loot']) look += '_loot';
-        const spr = r.koSprite ? r.koSprite(fx, look) : SPR.walkSprite(look, 1);
+        // Sale volando tal como iba vestido: mismo casco, misma bufanda, mismo saco.
+        const def = TD.enemies && TD.enemies[fx.enemy];
+        let look = fx.look, spr;
+        if (def && TD.walkers) spr = TD.walkers.sprite(def, 1, look, !!fx.loot);
+        else { if (fx.loot && SPR.SPECIES[look + '_loot']) look += '_loot'; spr = SPR.walkSprite(look, 1); }
         if (fx.age < 0) { // el zarpazo que lo mató aún no cae: sigue en pie un instante
           r.blit(ctx, spr.cv, spr, Math.round(ax), Math.round(ay) + 5, fx.face < 0);
           return true;
