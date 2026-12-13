@@ -973,6 +973,8 @@
 
   const S = {
     SPECIES, sit, walk, base, projectile, tree, pine, snowy, bush, shelf, crate, sacks, rubble, car, lamp, antenna, pipe, chimney, spawn, exit, mound, get, mask,
+    // piezas compartidas con js/poses.js
+    parts: { eyes, crown, thinTail, flames, GAIT, PINK, PINK2, DARK, WHITE, GOLD, FLESH, WHISKER, TAIL, TAIL2 },
     sitSprite: (look, f = {}) => get(`sit|${look}|${f.sway || 0}|${f.blink ? 1 : 0}|${f.attack ? 1 : 0}|${f.mouth ? 1 : 0}`, () => sit(look, f)),
     walkSprite: (look, fr) => get(`walk|${look}|${fr}`, () => walk(look, fr)),
     baseSprite: (kind, fr = 0) => get(`base|${kind}|${fr}`, () => base(kind, fr)),

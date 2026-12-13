@@ -37,10 +37,17 @@
     compose(canvas, parts, bust ? { x: -12, w: 24, h: 24 } : null);
   }
 
+  /** Una unidad con su postura, su equipo y su asiento (tienda, panel, presentación del nivel). */
+  function paintUnit(canvas, def, level = 0) {
+    if (!def || !TD.poses) { if (def) paintPortrait(canvas, def.look, { base: def.base }); return; }
+    const b = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, level, 'idle');
+    compose(canvas, [{ spr: b, x: 0, y: 0 }, { spr: unit, x: b.seatX, y: b.seatY }], null);
+  }
+
   /** Especie caminando de perfil (vista previa de enemigos). */
   function paintWalker(canvas, look) {
     compose(canvas, [{ spr: SPR.walkSprite(look, 0), x: 0, y: 0 }], null);
   }
 
-  TD.art = { SPECIES: SPR.SPECIES, paintPortrait, paintWalker };
+  TD.art = { SPECIES: SPR.SPECIES, paintPortrait, paintUnit, paintWalker };
 })();

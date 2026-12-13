@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nueve Vidas · unidades</title>
+<style>
+  body { margin: 0; padding: 16px; background: #24302a; color: #eef2e6; font: 13px system-ui, sans-serif; }
+  h2 { margin: 16px 0 6px; font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; background: #5f8f52; border-radius: 6px; padding: 4px; }
+  figcaption { font-size: 11px; color: #eef2e6; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<h1>Unidades: posturas, equipo y mejoras</h1>
+<p>Cada fila es una unidad. Columnas: nivel 1, 2 y 3 en reposo; luego anticipación, golpe y, en las de cuerpo a cuerpo, el salto. Añade <code>?z=6</code> para cambiar el aumento.</p>
+<div id="out"></div>
+<script src="../js/util.js"></script>
+<script src="../js/registry.js"></script>
+<script src="../js/data/factions.js"></script>
+<script src="../js/data/enemies.js"></script>
+<script src="../js/data/towers.js"></script>
+<script src="../js/pixel.js"></script>
+<script src="../js/sprites.js"></script>
+<script src="../js/poses.js"></script>
+<script>
+  const Z = Number((location.search.match(/z=(\d+)/) || [])[1]) || 4;
+  const S = TD.sprites, P = TD.poses, out = document.getElementById('out');
+  function section(title) {
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    const r = document.createElement('div'); r.className = 'row'; out.appendChild(r);
+    return r;
+  }
+  // Compone asiento + unidad en un lienzo, como en el tablero.
+  function show(row, def, level, state, label, dip = 0, sway = 0) {
+    const base = S.baseSprite(def.base, def.base === 'catapult' && state === 'strike' ? 1 : 0);
+    const unit = P.unit(def, level, state, dip, sway);
+    const W = 64, H = 72, ox = 32, oy = 56;
+    const cv = document.createElement('canvas'); cv.width = W * Z; cv.height = H * Z;
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.scale(Z, Z);
+    ctx.drawImage(base.cv, ox - base.ox, oy - base.oy);
+    ctx.drawImage(unit.cv, ox + (base.seatX || 0) - unit.ox, oy + (base.seatY || 0) - unit.oy);
+    const fig = document.createElement('figure'); fig.appendChild(cv);
+    const cap = document.createElement('figcaption'); cap.textContent = label; fig.appendChild(cap);
+    row.appendChild(fig);
+  }
+  for (const id of TD.towerOrder) {
+    const def = TD.towers[id];
+    const r = section(`${def.name} (${def.faction}) · ${def.art ? def.art.pose + ' / ' + def.art.gear : 'sin receta'}`);
+    for (let l = 0; l < 3; l++) show(r, def, l, 'idle', 'nivel ' + (l + 1));
+    show(r, def, 0, 'windup', 'anticipa');
+    show(r, def, 0, 'strike', 'golpe');
+    if (def.attack === 'melee') show(r, def, 2, 'pounce', 'salto');
+    show(r, def, 0, 'blink', 'parpadeo');
+  }
+</script>
+</body>
+</html>

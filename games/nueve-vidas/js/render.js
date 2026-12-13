@@ -260,6 +260,13 @@
       ctx.setTransform(flip ? -K : K, 0, 0, K, (Math.round(ax) + this.ox) * K, (Math.round(ay) + this.oy) * K);
       ctx.drawImage(cv, -spr.ox, -spr.oy);
     }
+    /** Como blit, pero estirado o aplastado desde el origen del sprite (los pies). */
+    blitS(ctx, cv, spr, ax, ay, flip, sx = 1, sy = 1) {
+      if (sx === 1 && sy === 1) { this.blit(ctx, cv, spr, ax, ay, flip); return; }
+      const K = this.K;
+      ctx.setTransform((flip ? -K : K) * sx, 0, 0, K * sy, (Math.round(ax) + this.ox) * K, (Math.round(ay) + this.oy) * K);
+      ctx.drawImage(cv, -spr.ox, -spr.oy);
+    }
 
     /* ------------------------------------------------------- cada cuadro */
     draw(dt, ui = {}) {
@@ -272,7 +279,14 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.terrain.canvas, 0, 0, W * K, H * K);
+      // Sacudida de impacto: todo el tablero se corre unos píxeles de arte durante este cuadro.
+      const jolt = TD.anim ? TD.anim.shakeOffset() : null;
+      const ox0 = this.ox, oy0 = this.oy;
+      if (jolt) {
+        this.ox += jolt[0]; this.oy += jolt[1];
+        ctx.fillStyle = '#0d120f'; ctx.fillRect(0, 0, W * K, H * K);
+        ctx.drawImage(this.terrain.canvas, jolt[0] * K, jolt[1] * K, W * K, H * K);
+      } else ctx.drawImage(this.terrain.canvas, 0, 0, W * K, H * K);
       this.drawWater(ctx, t);
 
       // Marcas en el suelo: casillas libres al colocar, alcance de la unidad elegida.
@@ -310,6 +324,11 @@
       for (const e of g.enemies) items.push({ y: e.y * S + 5, enemy: e });
       items.sort((a, b) => a.y - b.y);
 
+      // Manchas que dejan los estampones en el suelo (debajo de todo lo que se mueve).
+      this.artT(ctx);
+      for (const fx of g.effects) if (fx.type === 'mark') TD.anim.drawMark(ctx, fx, S);
+      ctx.globalAlpha = 1;
+
       // Sombras proyectadas (suaves, en alta resolución).
       const sh = this.mood.shadow;
       ctx.imageSmoothingEnabled = true;
@@ -341,6 +360,7 @@
       this.drawOverlay(ctx, t);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      this.ox = ox0; this.oy = oy0;
 
       // Si el equipo no da abasto, los efectos más caros se apagan solos, por etapas.
       if (t0 && dt > 0) {
@@ -407,9 +427,10 @@
         ax = Math.round(tw.x * S); ay = Math.round(tw.y * S) + 9;
         ctx.setTransform(K, 0, K * sh.c, K * sh.d, (ax + ox) * K, (ay + oy) * K);
         ctx.drawImage(SPR.mask(st.base, 'shadow', SHADOW_COLOR), -st.base.ox, -st.base.oy);
-        // el cuerpo de la unidad arranca a la altura del asiento
-        ax += st.base.seatX;
-        ctx.setTransform(st.flip ? -K : K, 0, K * sh.c, K * sh.d, (ax + ox + sh.c * st.base.seatY) * K, (ay + oy + sh.d * st.base.seatY) * K);
+        // el cuerpo arranca a la altura del asiento (o del salto); la sombra se queda en el suelo
+        const hgt = Math.round(st.base.seatY * (1 - st.lift) - st.arc);
+        ax += Math.round(st.base.seatX * (1 - st.lift) + st.dx); ay += Math.round(st.dy + st.arc);
+        ctx.setTransform(st.flip ? -K : K, 0, K * sh.c, K * sh.d, (ax + ox + sh.c * hgt) * K, (ay + oy + sh.d * hgt) * K);
         ctx.drawImage(SPR.mask(st.unit, 'shadow', SHADOW_COLOR), -st.unit.ox, -st.unit.oy);
         return;
       } else {
@@ -424,13 +445,9 @@
 
     /** Sprites de una unidad en este instante: asiento, animal y si va volteado. */
     towerSprites(tw, t) {
-      const atk = tw.anim > 0.45;
-      const sway = atk ? 1 : [0, 1, 0, -1][Math.floor(t * 1.5 + tw.seed) % 4];
-      const blink = !atk && ((t * 0.6 + tw.seed * 1.7) % 3.9) < 0.14;
-      const mouth = atk && tw.def.attack === 'pulse';
-      const base = SPR.baseSprite(tw.def.base, tw.def.base === 'catapult' && atk ? 1 : 0);
-      const unit = SPR.sitSprite(tw.def.look, { sway, blink, attack: atk, mouth });
-      return { base, unit, flip: tw.facing < 0 && tw.def.base !== 'catapult' };
+      if (tw._poseT === t && tw._poseR === this) return tw._pose; // se pide dos veces por cuadro (sombra y cuerpo)
+      tw._pose = TD.anim.towerPose(this, tw, t); tw._poseT = t; tw._poseR = this;
+      return tw._pose;
     }
 
     drawTower(ctx, tw, t, selected) {
@@ -442,8 +459,14 @@
         ctx.beginPath(); ctx.ellipse(ax, ay - 1, 14, 6, 0, 0, TAU); ctx.stroke();
       }
       this.blit(ctx, st.base.cv, st.base, ax, ay, false);
-      const lunge = tw.anim > 0.6 ? (tw.def.attack === 'melee' ? 2 : 1) * (tw.facing < 0 ? -1 : 1) : 0;
-      this.blit(ctx, st.unit.cv, st.unit, ax + st.base.seatX + lunge, ay + st.base.seatY, st.flip);
+      const ux = Math.round(ax + st.base.seatX * (1 - st.lift) + st.dx), uy = Math.round(ay + st.base.seatY * (1 - st.lift) + st.dy);
+      this.blitS(ctx, st.unit.cv, st.unit, ux, uy, st.flip, st.sx, st.sy);
+      if (st.flash > 0) {
+        ctx.globalAlpha = st.flash;
+        this.blitS(ctx, SPR.mask(st.unit, 'white', pack(255, 250, 220)), st.unit, ux, uy, st.flip, st.sx, st.sy);
+        ctx.globalAlpha = 1;
+      }
+      TD.anim.launch(this, ctx, tw, st, ux, uy);
       // Galones de mejora.
       this.artT(ctx);
       for (let i = 0; i < tw.level; i++) {
@@ -478,22 +501,25 @@
         ctx.globalAlpha = 1;
         return;
       }
-      this.blit(ctx, es.spr.cv, es.spr, ax, ay, es.flip);
-      if (e.isSlowed) { ctx.globalAlpha = 0.32; this.blit(ctx, SPR.mask(es.spr, 'slow', pack(120, 190, 255)), es.spr, ax, ay, es.flip); ctx.globalAlpha = 1; }
-      if (e.hitFlash > 0) { ctx.globalAlpha = Math.min(1, e.hitFlash / 0.1) * 0.8; this.blit(ctx, SPR.mask(es.spr, 'white', pack(255, 255, 255)), es.spr, ax, ay, es.flip); ctx.globalAlpha = 1; }
+      const kk = TD.anim.enemyKick(e), kx = ax + kk.dx, ky = ay + kk.dy;
+      this.blitS(ctx, es.spr.cv, es.spr, kx, ky, es.flip, kk.sx, kk.sy);
+      if (e.isSlowed) { ctx.globalAlpha = 0.32; this.blitS(ctx, SPR.mask(es.spr, 'slow', pack(120, 190, 255)), es.spr, kx, ky, es.flip, kk.sx, kk.sy); ctx.globalAlpha = 1; }
+      if (e.hitFlash > 0) { ctx.globalAlpha = Math.min(1, e.hitFlash / 0.1) * 0.85; this.blitS(ctx, SPR.mask(es.spr, 'white', pack(255, 255, 255)), es.spr, kx, ky, es.flip, kk.sx, kk.sy); ctx.globalAlpha = 1; }
     }
 
     drawProjectile(ctx, p) {
       const K = this.K;
       const spr = SPR.projSprite(p.kind);
-      let ax = p.x * S, ay = p.y * S;
+      const at = TD.anim.projectilePos(this, p);
+      let ax = at.x, ay = at.y;
       if (p.lob) {
         const hgt = clamp(p.total * S * 0.34, 12, 44) * Math.sin(p.progress * Math.PI);
         this.artT(ctx);
         ctx.fillStyle = 'rgba(18,14,46,0.28)';
-        ctx.beginPath(); ctx.ellipse(ax, ay + 3, 3.5, 1.6, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(p.x * S, p.y * S + 3, 3.5, 1.6, 0, 0, TAU); ctx.fill();
         ay -= hgt;
-      }
+        TD.anim.stink(this, ctx, p, ax, ay, this.t);
+      } else TD.anim.trail(this, ctx, p, ax, ay);
       if (p.kind === 'dardo' || p.lob) {
         const ang = p.kind === 'dardo' ? Math.atan2(p.ty - p.y, p.tx - p.x) : this.t * 9;
         ctx.setTransform(K, 0, 0, K, (Math.round(ax) + this.ox) * K, (Math.round(ay) + this.oy) * K);
@@ -507,6 +533,7 @@
       const p = clamp(fx.age / fx.life, 0, 1);
       const ax = fx.x * S, ay = fx.y * S;
       this.artT(ctx);
+      if (TD.anim.drawEffect(this, ctx, fx)) { ctx.globalAlpha = 1; return; }
       const dot = (x, y, s, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(ax + x - s / 2), Math.round(ay + y - s / 2), s, s); };
       switch (fx.type) {
         case 'puff': {
@@ -518,23 +545,6 @@
           }
           break;
         }
-        case 'claw':
-          ctx.globalAlpha = 1 - p;
-          for (let i = -1; i <= 1; i++) for (let k = 0; k < 7; k++) dot(-6 + k * 2 + i * 1, -6 + k * 2 + i * 4 + p * 3, 2, k % 3 === 0 ? '#ffe9b0' : '#ffffff');
-          break;
-        case 'splash': {
-          const r = fx.radius * S, col = fx.kind === 'nuez' ? ['#b98a52', '#e2c08a'] : ['#c9dc7a', '#f2f7c2'];
-          ctx.globalAlpha = (1 - p) * 0.45;
-          ctx.fillStyle = col[0]; ctx.beginPath(); ctx.ellipse(ax, ay, r * (0.4 + 0.6 * p), r * (0.4 + 0.6 * p) * 0.8, 0, 0, TAU); ctx.fill();
-          ctx.globalAlpha = 1 - p;
-          for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.2; dot(Math.cos(a) * r * p * 1.1, Math.sin(a) * r * p * 0.9 - Math.sin(p * Math.PI) * 9, 2, col[i % 2]); }
-          break;
-        }
-        case 'hit':
-          ctx.globalAlpha = 1 - p;
-          for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.6; dot(Math.cos(a) * (2 + p * 6), Math.sin(a) * (2 + p * 6), 2, '#ffffff'); }
-          dot(0, 0, 2, '#fff3b0');
-          break;
         case 'leak':
           ctx.globalAlpha = (1 - p) * 0.6;
           ctx.fillStyle = '#e5484d'; ctx.beginPath(); ctx.arc(ax, ay, 7 + 18 * p, 0, TAU); ctx.fill();
@@ -558,7 +568,7 @@
 
     drawGhost(ctx, def, hover, t) {
       const ax = Math.round((hover.c + 0.5) * ART), ay = Math.round((hover.r + 0.5) * ART) + 9;
-      const base = SPR.baseSprite(def.base, 0), unit = SPR.sitSprite(def.look, { sway: [0, 1, 0, -1][Math.floor(t * 1.5) % 4] });
+      const base = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, 0, 'idle', 0, [0, 1, 0, -1][Math.floor(t * 1.5) % 4]);
       ctx.globalAlpha = this.game.canBuild(def, hover.c, hover.r) ? 0.75 : 0.4;
       this.blit(ctx, base.cv, base, ax, ay, false);
       this.blit(ctx, unit.cv, unit, ax + base.seatX, ay + base.seatY, false);
@@ -583,6 +593,8 @@
         if (fx.type === 'splash') out.push({ x: fx.x * S, y: fx.y * S, r: fx.radius * S * 1.4, rgb: '255,244,190', a: p * 0.6 });
         else if (fx.type === 'ring') out.push({ x: fx.x * S, y: fx.y * S, r: fx.radius * S * 0.9, rgb: '200,225,255', a: p * 0.35 });
         else if (fx.type === 'leak') out.push({ x: fx.x * S, y: fx.y * S, r: 40, rgb: '255,90,90', a: p * 0.7 });
+        else if (fx.type === 'slash') out.push({ x: fx.x * S, y: fx.y * S - 8, r: 36, rgb: '255,214,150', a: p * 0.85 });
+        else if (fx.type === 'hit' && fx.kind === 'dardo') out.push({ x: fx.x * S, y: fx.y * S - 5, r: 22, rgb: '255,210,230', a: p * 0.7 });
       }
       for (const e of g.enemies) {
         if (e.hidden) continue;
@@ -820,6 +832,9 @@
         ctx.lineWidth = K * 1.1; ctx.strokeStyle = 'rgba(15,10,25,0.85)'; ctx.strokeText(label, x, y);
         ctx.fillStyle = e.echo ? '#cfe6ff' : '#ffd772'; ctx.fillText(label, x, y);
       }
+      for (const fx of g.effects) if (fx.type === 'pow') TD.anim.drawPow(ctx, fx, (fx.x * S + ox) * K, (fx.y * S + oy) * K, K);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const fx of g.effects) {
         if (fx.type !== 'text') continue;
         const p = clamp(fx.age / fx.life, 0, 1);

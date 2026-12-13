@@ -142,6 +142,9 @@
       const dmg = pierce ? amount : Math.max(1, amount - this.def.armor);
       this.hp -= dmg;
       this.hitFlash = 0.12;
+      // Para el retroceso visual: de dónde vino el golpe y qué tan fuerte fue.
+      if (source) { this.hitFromX = source.x; this.hitFromY = source.y; }
+      this.hitPower = Math.min(1, dmg / Math.max(1, this.maxHp) * 3 + 0.25);
       if (source) source.damageDealt += dmg;
       if (this.hp <= 0) {
         this.hp = 0;
@@ -168,6 +171,9 @@
   }
 
   /* -------------------------------------------------------------------- Gato */
+  const WINDUP = 0.28;        // segundos de anticipación visibles antes de atacar
+  const STRIKE_DELAY = 0.09;  // del salto al zarpazo
+
   class Tower {
     constructor(game, def, c, r) {
       this.game = game;
@@ -184,6 +190,9 @@
       this.name = TD.util.pick((faction && faction.names) || TD.CAT_NAMES, game.rng);
       this.facing = 1;
       this.anim = 0;       // animación de ataque (1 → 0)
+      this.engaged = false; // hay a quién atacar y el ataque está por salir (anticipación)
+      this.strike = null;  // zarpazo en el aire: cae un instante después del salto
+      this.leapX = 0; this.leapY = 0; // hacia dónde saltó (para el dibujo)
       this.target = null;
       this.kills = 0;
       this.damageDealt = 0;
@@ -239,15 +248,36 @@
       return best;
     }
 
+    /** ¿Hay algo a tiro? (sin armar listas: se pregunta en cada cuadro de la anticipación) */
+    hasCandidate() {
+      for (const e of this.game.enemies) if (this.canSee(e) && this.inRange(e)) return true;
+      return false;
+    }
+
+    _land(dt) {
+      const s = this.strike;
+      s.t -= dt;
+      if (s.t > 0) return;
+      this.strike = null;
+      const e = s.target;
+      if (!e.alive || !this.canSee(e)) return;
+      e.takeDamage(s.damage, { pierce: !!this.def.pierce, source: this });
+      this.game.addEffect({ type: 'slash', x: e.x, y: e.y, life: 0.34, dir: this.facing, faction: this.def.faction, power: e.hitPower || 0.5 });
+      this.game.emit('strike', this);
+    }
+
     update(dt) {
       this.cooldown -= dt;
       this.anim = Math.max(0, this.anim - dt * 3);
-      if (this.cooldown > 0) return;
+      if (this.strike) this._land(dt);
+      if (this.cooldown > WINDUP) { this.engaged = false; return; }
+      if (this.cooldown > 0) { this.engaged = this.hasCandidate(); return; }
       const st = this.stats;
 
       if (this.def.attack === 'pulse') {
         const list = this.candidates();
-        if (!list.length) return;
+        if (!list.length) { this.engaged = false; return; }
+        this.facing = list[0].x >= this.x ? 1 : -1;
         for (const e of list) {
           if (st.slow) e.applySlow(st.slow, st.slowDuration || 2);
           if (st.damage) e.takeDamage(st.damage, { pierce: !!this.def.pierce, source: this });
@@ -260,15 +290,16 @@
       }
 
       const target = this.acquire();
-      if (!target) return;
+      if (!target) { this.engaged = false; return; }
       this.target = target;
       this.facing = target.x >= this.x ? 1 : -1;
       this.anim = 1;
       this.cooldown = 1 / st.rate;
 
       if (this.def.attack === 'melee') {
-        target.takeDamage(st.damage, { pierce: !!this.def.pierce, source: this });
-        this.game.addEffect({ type: 'claw', x: target.x, y: target.y, life: 0.3 });
+        // Salta y el zarpazo cae al aterrizar (ver _land).
+        this.strike = { target, t: STRIKE_DELAY, damage: st.damage };
+        this.leapX = target.x; this.leapY = target.y;
         this.game.emit('pounce', this);
       } else {
         this.game.projectiles.push(new Projectile(this.game, this, target));
@@ -318,11 +349,13 @@
           if (!this.tower.canSee(e)) continue;
           if (dist(e.x, e.y, this.tx, this.ty) <= this.splash + e.radiusPx) e.takeDamage(this.damage, opts);
         }
-        this.game.addEffect({ type: 'splash', x: this.tx, y: this.ty, radius: this.splash, life: 0.45, kind: this.kind });
+        this.game.addEffect({ type: 'splash', x: this.tx, y: this.ty, radius: this.splash, life: 0.5, kind: this.kind });
+        this.game.addEffect({ type: 'mark', x: this.tx, y: this.ty, radius: this.splash, life: 3, kind: this.kind });
         this.game.emit('splash', this);
       } else {
         if (this.target && this.tower.canSee(this.target)) this.target.takeDamage(this.damage, opts);
-        this.game.addEffect({ type: 'hit', x: this.tx, y: this.ty, life: 0.15 });
+        this.game.addEffect({ type: 'hit', x: this.tx, y: this.ty, life: this.kind === 'dardo' ? 0.28 : 0.2, kind: this.kind });
+        this.game.emit('hit', this);
       }
     }
   }

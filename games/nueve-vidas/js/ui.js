@@ -163,6 +163,7 @@
         case 'war': this.showWar(); break;
         case 'sound': this.refreshSoundButton(TD.audio.toggle()); this.showPause(); break;
         case 'music': if (TD.music) TD.music.toggle(); this.syncMusic(); this.showPause(); break;
+        case 'shake': TD.anim.setShake(!TD.anim.settings.shake); this.showPause(); break;
         case 'quality':
           TD.Renderer.saveQuality(data.q);
           if (this.renderer) this.renderer.setQuality(data.q);
@@ -224,7 +225,8 @@
 
     paintAll(root = document) {
       for (const cv of root.querySelectorAll('canvas.avatar[data-look]')) {
-        if (cv.dataset.pose === 'walk') TD.art.paintWalker(cv, cv.dataset.look);
+        if (cv.dataset.unit && TD.towers[cv.dataset.unit]) TD.art.paintUnit(cv, TD.towers[cv.dataset.unit], Number(cv.dataset.level) || 0);
+        else if (cv.dataset.pose === 'walk') TD.art.paintWalker(cv, cv.dataset.look);
         else TD.art.paintPortrait(cv, cv.dataset.look, { base: cv.dataset.base || null, bust: cv.dataset.bust === '1' });
       }
     }
@@ -321,7 +323,7 @@
       if (c.exists && c.lives <= 0) return this.showWheel();
       this.setFactionClass(lv.faction);
       const units = (lv.towers || TD.towerOrder.filter((id) => TD.towers[id].faction === lv.faction)).map((id) => TD.towers[id]).filter(Boolean)
-        .map((t) => `<div class="unit-chip" title="${esc(t.desc)}"><canvas class="avatar" width="76" height="72" data-look="${t.look}"></canvas><span>${esc(t.name)}</span></div>`).join('');
+        .map((t) => `<div class="unit-chip" title="${esc(t.desc)}"><canvas class="avatar" width="76" height="72" data-look="${t.look}" data-unit="${t.id}"></canvas><span>${esc(t.name)}</span></div>`).join('');
       const ids = [...new Set(lv.waves.flatMap((w) => (Array.isArray(w) ? w : w.groups).map((g) => g.enemy)))];
       const enemies = ids.map((id) => TD.enemies[id]).filter(Boolean)
         .map((e) => `<div class="unit-chip" title="${esc(e.desc)}"><canvas class="avatar" width="76" height="72" data-look="${e.look}" data-pose="walk"></canvas><span>${esc(e.name)}</span></div>`).join('');
@@ -345,7 +347,8 @@
         <div class="btn-row"><button class="btn primary big" data-action="resume">Continuar</button><button class="btn" data-action="restart">Reiniciar nivel</button><button class="btn ghost" data-action="quit">Salir a los niveles</button></div>
         <div class="btn-row quality"><span class="hint">Efectos visuales</span>${qb('alto', 'Altos')}${qb('medio', 'Medios')}${qb('bajo', 'Bajos')}
           <span class="hint" style="margin-left:14px">Sonido</span><button class="btn small ${TD.audio.enabled ? 'primary' : 'ghost'}" data-action="sound">${TD.audio.enabled ? 'Activado' : 'Silenciado'}</button>
-          <span class="hint" style="margin-left:14px">Música</span><button class="btn small ${TD.music && TD.music.enabled ? 'primary' : 'ghost'}" data-action="music">${TD.music && TD.music.enabled ? 'Activada' : 'Silenciada'}</button></div>
+          <span class="hint" style="margin-left:14px">Música</span><button class="btn small ${TD.music && TD.music.enabled ? 'primary' : 'ghost'}" data-action="music">${TD.music && TD.music.enabled ? 'Activada' : 'Silenciada'}</button>
+          <span class="hint" style="margin-left:14px">Sacudida en los golpes</span><button class="btn small ${TD.anim.settings.shake ? 'primary' : 'ghost'}" data-action="shake">${TD.anim.settings.shake ? 'Activada' : 'Apagada'}</button></div>
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
         <p class="hint">${cap(this.campaign.faction.livesPlural)} perdidas no vuelven al reiniciar: son del personaje, no del nivel.</p>
         <p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>`);
@@ -542,7 +545,7 @@
         card.className = 'card';
         card.dataset.id = def.id;
         card.title = def.desc;
-        card.innerHTML = `<canvas class="avatar" width="76" height="72" data-look="${def.look}"></canvas>
+        card.innerHTML = `<canvas class="avatar" width="76" height="72" data-look="${def.look}" data-unit="${def.id}"></canvas>
           <div class="card-body"><div class="card-name">${esc(def.name)}</div><div class="card-role">${ROLE_LABEL[def.role] || ''}</div>
           <div class="card-cost">${ICONS[f.currencyIcon] || ICONS.can}<span>${def.cost}</span></div></div><span class="hotkey">${def.hotkey || ''}</span>`;
         card.addEventListener('click', () => { TD.audio.unlock(); this.setPlacing(this.placing === def ? null : def); });
@@ -568,7 +571,7 @@
       const st = t.stats;
       $('#tp-name').textContent = t.name;
       $('#tp-type').textContent = `${t.def.name} · nivel ${t.level + 1} de ${t.maxLevel + 1} · ${ROLE_LABEL[t.def.role] || ''}`;
-      TD.art.paintPortrait($('#tp-avatar'), t.def.look, { base: t.def.base });
+      TD.art.paintUnit($('#tp-avatar'), t.def, t.level);
       const nx = t.canUpgrade ? t.def.levels[t.level + 1] : null;
       const f1 = TD.util.fmt1;
       const rows = [
@@ -657,11 +660,13 @@
         case 'build': au.play('build'); this.refreshShop(); break;
         case 'upgrade': au.play('upgrade'); this.refreshTowerPanel(); break;
         case 'sell': au.play('sell'); this.select(null); break;
-        case 'shoot': au.play('shoot'); break;
+        case 'shoot': { const gear = (payload.def.art || {}).gear; au.play(gear === 'honda' ? 'snap' : gear === 'cerbatana' || gear === 'pajita' ? 'blow' : 'shoot'); break; }
         case 'lob': au.play('lob'); break;
-        case 'splash': au.play('splash'); break;
+        case 'splash': au.play('thud'); TD.anim.shake(2.4, 0.26); TD.anim.freeze(0.06, this.speed); TD.anim.pow(game, payload.tx, payload.ty, payload.kind); break;
         case 'pounce': au.play('pounce'); break;
-        case 'pulse': au.play('pulse'); break;
+        case 'strike': au.play('slash'); TD.anim.shake(1.6, 0.16); TD.anim.freeze(0.05, this.speed); TD.anim.pow(game, payload.leapX, payload.leapY, payload.def.faction === 'roedores' ? 'roedores' : 'gatos'); break;
+        case 'hit': if (payload.kind === 'dardo') { au.play('pierce'); TD.anim.shake(1.2, 0.12); } else au.play('hit'); break;
+        case 'pulse': { const gear = (payload.def.art || {}).gear; au.play(gear === 'megafono' ? 'honk' : gear === 'silbato' ? 'whistle' : 'pulse'); break; }
         case 'kill': au.play('kill'); break;
         case 'summon': au.play('summon'); break;
         case 'bonus': au.play('bonus'); break;
@@ -679,6 +684,7 @@
           break;
         }
         case 'bossKill': {
+          TD.anim.shake(3.2, 0.45); TD.anim.freeze(0.12, this.speed); TD.anim.pow(game, payload.x, payload.y, 'jefe');
           const text = `${payload.def.name} cayó. ${payload.def.lastWords || ''}`.trim();
           this.toast(text, 'wave', 6500);
           this.campaign.logOnce('boss', text, this.level.name);
@@ -714,6 +720,7 @@
 
     onLeak({ lost, echo }) {
       TD.audio.play('leak');
+      TD.anim.shake(2.6, 0.35);
       const f = this.campaign.faction;
       const entries = this.campaign.loseLives(lost, this.level.name, echo ? f.echoLeak(echo.name) : null);
       for (const en of entries) {
@@ -746,8 +753,10 @@
       this.lastTs = ts;
       if (!this.game || !this.renderer) return;
       if (this.screen && this.game.finished) return; // partida terminada detrás de un menú: no se redibuja
-      if (!this.screen) for (let i = 0; i < this.speed; i++) this.game.update(dt);
-      this.renderer.draw(dt * (this.screen ? 0 : this.speed), { hover: this.hover, placing: this.placing, selected: this.selected });
+      // Pausa de impacto: unas centésimas congeladas tras un golpe fuerte (la sacudida sigue).
+      const still = this.screen || TD.anim.frozen();
+      if (!still) for (let i = 0; i < this.speed; i++) this.game.update(dt);
+      this.renderer.draw(still ? 0 : dt * this.speed, { hover: this.hover, placing: this.placing, selected: this.selected });
       this.updateHUD();
     }
   }

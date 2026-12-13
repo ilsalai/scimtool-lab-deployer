@@ -250,6 +250,7 @@
       this.stats.spent += t.upgradeCost;
       t.upgrade();
       this.addEffect({ type: 'ring', x: t.x, y: t.y, radius: TILE * 0.9, color: 'rgba(241,199,76,0.9)', life: 0.5 });
+      this.addEffect({ type: 'sparkle', x: t.x, y: t.y, life: 0.8 });
       this.emit('upgrade', t);
       return true;
     }

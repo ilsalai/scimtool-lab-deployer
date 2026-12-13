@@ -48,8 +48,17 @@
     summon: (c, d, t) => tone(c, d, { type: 'square', f0: 200, f1: 400, t0: t, dur: 0.2, vol: 0.12 }),
     error: (c, d, t) => tone(c, d, { type: 'square', f0: 200, f1: 150, t0: t, dur: 0.1, vol: 0.12 }),
     click: (c, d, t) => tone(c, d, { type: 'sine', f0: 700, f1: 500, t0: t, dur: 0.04, vol: 0.1 }),
+    // armas: cada una suena a lo que es
+    snap: (c, d, t) => { tone(c, d, { type: 'triangle', f0: 1400, f1: 300, t0: t, dur: 0.05, vol: 0.24 }); noise(c, d, { t0: t, dur: 0.03, vol: 0.12, filter: 3000, type: 'highpass' }); },
+    blow: (c, d, t) => { noise(c, d, { t0: t, dur: 0.09, vol: 0.22, filter: 1800, type: 'bandpass' }); tone(c, d, { type: 'sine', f0: 1600, f1: 2400, t0: t + 0.02, dur: 0.06, vol: 0.08 }); },
+    honk: (c, d, t) => { tone(c, d, { type: 'sawtooth', f0: 330, f1: 300, t0: t, dur: 0.22, vol: 0.13 }); tone(c, d, { type: 'square', f0: 495, f1: 450, t0: t, dur: 0.22, vol: 0.06 }); },
+    whistle: (c, d, t) => { tone(c, d, { type: 'sine', f0: 2300, f1: 2500, t0: t, dur: 0.09, vol: 0.12 }); tone(c, d, { type: 'sine', f0: 2500, f1: 2350, t0: t + 0.1, dur: 0.14, vol: 0.12 }); },
+    // golpes: el zarpazo rasga, el estampón retumba, el dardo se clava
+    slash: (c, d, t) => { noise(c, d, { t0: t, dur: 0.11, vol: 0.34, filter: 2600, type: 'highpass' }); noise(c, d, { t0: t + 0.03, dur: 0.07, vol: 0.2, filter: 1800, type: 'bandpass' }); tone(c, d, { type: 'square', f0: 140, f1: 60, t0: t, dur: 0.09, vol: 0.16 }); },
+    thud: (c, d, t) => { tone(c, d, { type: 'sine', f0: 120, f1: 38, t0: t, dur: 0.32, vol: 0.5 }); noise(c, d, { t0: t, dur: 0.3, vol: 0.3, filter: 500 }); noise(c, d, { t0: t + 0.04, dur: 0.18, vol: 0.12, filter: 2400, type: 'highpass' }); },
+    pierce: (c, d, t) => { tone(c, d, { type: 'triangle', f0: 1800, f1: 600, t0: t, dur: 0.06, vol: 0.18 }); tone(c, d, { type: 'sine', f0: 90, f1: 50, t0: t, dur: 0.12, vol: 0.3 }); },
   };
-  const THROTTLE = { shoot: 0.06, hit: 0.05, kill: 0.05, lob: 0.08, pounce: 0.08, splash: 0.1, pulse: 0.2 };
+  const THROTTLE = { shoot: 0.06, hit: 0.05, kill: 0.05, lob: 0.08, pounce: 0.08, splash: 0.1, pulse: 0.2, snap: 0.06, blow: 0.08, honk: 0.2, whistle: 0.2, slash: 0.07, thud: 0.12, pierce: 0.08 };
 
   const audio = {
     ctx: null,
