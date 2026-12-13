@@ -71,7 +71,7 @@ Lo demás de ese archivo ya está decidido:
 
 | Ajuste | Para qué |
 |---|---|
-| `backgroundColor: #15201a` | El verde oscuro del juego detrás de todo: nunca se ve un destello blanco al abrir |
+| `backgroundColor: #17100b` | El nogal oscuro del juego detrás de todo: nunca se ve un destello blanco al abrir |
 | `ios.scrollEnabled: false` | Quita el rebote de página web |
 | `ios.preferredContentMode: mobile` | En iPad, que se comporte como en el teléfono y no como un sitio de escritorio |
 | `SplashScreen.launchAutoHide` + `launchShowDuration: 3000` | La pantalla de inicio se quita sola a los 3 segundos como red de seguridad; el juego la quita antes, en cuanto el menú está pintado |
@@ -347,6 +347,8 @@ node ../nueve-vidas/tools/prueba-nativo.mjs
 - [ ] Girar el teléfono: se queda en horizontal. En iPad, girar y usar pantalla dividida.
 - [ ] El botón Atrás de Android en cada pantalla.
 - [ ] La isla dinámica a la izquierda y a la derecha: ningún botón debajo.
+- [ ] Los menús en el teléfono más chico que tengas a mano: ningún botón cortado. Antes, sin
+      teléfono: `node ../nueve-vidas/tools/menus.mjs ./capturas` no debe dejar avisos «¡OJO!».
 - [ ] 15 minutos seguidos en un Android de gama media: fluido y sin calentarse.
 - [ ] Ícono en claro, oscuro y tintado. Pantalla de inicio sin destello blanco.
 - [ ] La política de privacidad se abre dentro del juego y desde su dirección pública.

@@ -266,10 +266,10 @@ Al 13 de diciembre de 2026, `index.html`, `css/` y `js/` no contienen ninguna di
   "appId": "io.github.TU_USUARIO.nuevevidas",
   "appName": "Nueve Vidas",
   "webDir": "www",
-  "backgroundColor": "#15201a",
+  "backgroundColor": "#17100b",
   "ios": { "scrollEnabled": false },
   "plugins": {
-    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#15201a", "showSpinner": false },
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#17100b", "showSpinner": false },
     "SystemBars": { "insetsHandling": "css", "style": "DARK", "hidden": true }
   }
 }
@@ -515,7 +515,7 @@ npx cap build android --androidreleasetype AAB \
 - En horizontal, el lado de la Dynamic Island tiene un margen de unos 59 a 62 pt, y abajo queda la barra de inicio, de unos 21 pt (valores aproximados; a confirmar en cada modelo).
 - **Android 15 y posteriores** dibujan de borde a borde. Con `insetsHandling: "css"` (sección 1.7), el CSS actual recibe los valores correctos.
 - **Barras:** ocultas durante el juego con `hidden: true`. Ver la nota sobre el modo inmersivo en la sección 1.7.
-- **Color de fondo:** `#15201a` en todas partes (configuración, pantalla de inicio y `body`) para que nunca se vea un destello blanco.
+- **Color de fondo:** `#17100b` en todas partes (configuración, pantalla de inicio y `body`) para que nunca se vea un destello blanco.
 
 ### 2.7 Audio en WKWebView y en el WebView de Android
 
@@ -581,7 +581,7 @@ Las medidas de Google vienen de su [página de recursos gráficos](https://suppo
 
 ```
 games/nueve-vidas-app/assets/
-  icon-only.png        1024×1024, opaco (fondo #15201a o el color del bando)
+  icon-only.png        1024×1024, opaco (fondo #17100b o el color del bando)
   icon-foreground.png  1024×1024, transparente, con el personaje dentro del ~61 % central (66 de 108)
   icon-background.png  1024×1024, color o degradado liso
   splash.png           2732×2732, el logo centrado en ~1200×1200 y el resto fondo liso
@@ -598,9 +598,9 @@ npx capacitor-assets generate --ios --android
 
 ```bash
 magick retrato-32.png -filter point -resize 3200% icono-1024.png                        # 32 px → 1024 px
-magick icono-1024.png -background "#15201a" -alpha remove -alpha off icon-only.png       # opaco
+magick icono-1024.png -background "#17100b" -alpha remove -alpha off icon-only.png       # opaco
 magick icon-only.png -filter point -resize 50% play-icono-512.png                        # 1024 → 512 exacto
-magick -size 1024x500 xc:"#15201a" \( titulo.png -filter point -resize 400% \) \
+magick -size 1024x500 xc:"#17100b" \( titulo.png -filter point -resize 400% \) \
        -gravity center -composite -alpha off feature-1024x500.jpg                         # gráfico destacado, sin alfa
 ```
 
@@ -623,7 +623,7 @@ Para el primer plano adaptativo, pinta en un canvas de unos 620 px y céntralo e
 
 - **iOS** muestra la pantalla de inicio estática que genera `@capacitor/assets`.
 - **Android 12 y posteriores** muestran el ícono reducido sobre un color, no una imagen completa ([guía](https://capacitorjs.com/docs/guides/splash-screens-and-icons)).
-- Fondo `#15201a` y `launchAutoHide: false`: el juego llama a `SplashScreen.hide()` cuando el menú ya está pintado, con la red de seguridad de la sección 1.8.
+- Fondo `#17100b` y `launchAutoHide: false`: el juego llama a `SplashScreen.hide()` cuando el menú ya está pintado, con la red de seguridad de la sección 1.8.
 
 ### 3.3 Capturas por tipo de dispositivo
 
@@ -914,7 +914,7 @@ Usa un correo creado solo para el juego, no el personal. En una cuenta individua
 - [x] **Sin red.** Ninguna fuente, script ni hoja de estilos externos. Falta probar la primera apertura en modo avión.
 - [ ] **Privacidad dentro del juego.** `privacidad.html` y un botón "Privacidad" en el menú o en "Cómo se juega" que muestre el texto sin conexión.
 - [ ] **Arranque limpio.**
-  - Fondo `#15201a` en la configuración, la pantalla de inicio y `body`.
+  - Fondo `#17100b` en la configuración, la pantalla de inicio y `body`.
   - `SplashScreen.hide()` al pintar el menú, desde `fatal()` y con la red de seguridad de 5 segundos.
   - Sin destello blanco.
 - [ ] **Orientación nativa.** iPhone solo en horizontal. iPad en las cuatro orientaciones, o una app solo para iPhone. Android con `sensorLandscape` y `android:appCategory="game"` (sección 2.5).
@@ -948,7 +948,7 @@ Usa un correo creado solo para el juego, no el personal. En una cuenta individua
 - [ ] **Sincronización entre dispositivos** (iCloud key-value o Play Games Services), actualizando las declaraciones de privacidad.
 - [ ] **Logros y marcadores** de Game Center y Play Games.
 - [ ] **Manifiesto web (PWA) para la versión web.**
-  - `manifest.webmanifest` con `display: fullscreen`, `orientation: landscape`, `background_color: #15201a` e íconos de 192 y 512, incluido uno *maskable*.
+  - `manifest.webmanifest` con `display: fullscreen`, `orientation: landscape`, `background_color: #17100b` e íconos de 192 y 512, incluido uno *maskable*.
   - Un *service worker* que precargue todos los archivos.
   - `npx capacitor-assets generate --pwa` puede generar los íconos.
   - Solo es imprescindible si algún día usas TWA.

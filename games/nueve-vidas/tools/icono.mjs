@@ -12,7 +12,7 @@
  *   icon-only.png        1024×1024, sin canal alfa (App Store e ícono clásico)
  *   icon-foreground.png  1024×1024, transparente: la ventana con el gato, dentro de la zona segura de Android
  *   icon-background.png  1024×1024, sin canal alfa: el campo ámbar del ícono adaptable
- *   splash.png           2732×2732, fondo #15201a con el emblema al centro (aquí con su aro: la Rueda)
+ *   splash.png           2732×2732, fondo #17100b con el emblema al centro (aquí con su aro: la Rueda)
  *   splash-dark.png      igual (el juego ya es oscuro)
  * y, en tienda/, para la ficha de Google Play (ahí no los busca @capacitor/assets):
  *   play-icono-512.png          512×512, con canal alfa como pide Play Console
@@ -46,7 +46,7 @@ const vista = iv >= 0 ? args[iv + 1] : null;
 const out = args.find((a, i) => !a.startsWith('--') && (iv < 0 || i !== iv + 1)) || path.join(root, '..', 'nueve-vidas-app', 'resources');
 fs.mkdirSync(out, { recursive: true });
 
-const FONDO = '#15201a'; // el --bg del juego: el mismo en el ícono, la pantalla de inicio y la página
+const FONDO = '#17100b'; // el --bg del juego: el mismo en el ícono, la pantalla de inicio y la página
 const LADO = 64;         // píxeles de arte del emblema
 
 /* ------------------------------------------------------------------ arte */
@@ -185,7 +185,7 @@ function dibujar(LADO) {
   const suelta = (p) => ({ w: p.w, h: p.h, d: Array.from(new Uint8Array(p.d.buffer)) });
   const ambar = TD.factions.gatos.color;
   return {
-    campo: suelta(campo(ambar)), ventana: suelta(ventana(ambar, '#15201a')), cara: suelta(cara()), aro: suelta(aro(ambar)),
+    campo: suelta(campo(ambar)), ventana: suelta(ventana(ambar, '#17100b')), cara: suelta(cara()), aro: suelta(aro(ambar)),
     // Para el gráfico destacado: los dos bandos caminando hacia el centro, del más cercano al más lejano.
     gatos: [['tabby', 0], ['black', 2], ['grey', 1]].map(([l, c]) => suelta(caminante(l, c, false))),
     roedores: [['squirrel', 0], ['rat', 2], ['mouse', 1]].map(([l, c]) => suelta(caminante(l, c, true))),
