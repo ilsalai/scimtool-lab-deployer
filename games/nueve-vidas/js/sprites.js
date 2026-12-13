@@ -6,7 +6,7 @@
  * Todo se genera una vez y queda en caché como pequeños canvas. */
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
-  const { Px, hex, tone, ramp, pack, hash2 } = TD.px;
+  const { Px, hex, tone, mix, ramp, pack, hash2 } = TD.px;
 
   const SPECIES = {
     /* gatos */
@@ -21,6 +21,8 @@
     maine:     { kind: 'cat', fur: '#7a5532', fur2: '#432c19', belly: '#dfc9a9', eye: '#f5a93c', pattern: 'tabby', size: 1.34, fluffy: true, tufts: true, ruff: true, label: 'gato de pelo largo' },
     lynxqueen: { kind: 'cat', fur: '#d6ac62', fur2: '#82602c', belly: '#f4e8d0', eye: '#ffb640', pattern: 'spots', tufts: true, size: 1.55, shortTail: true, ruff: true, crown: true, cape: '#6b2d8b', label: 'reina lince' },
     bandit:    { kind: 'cat', fur: '#6f7480', fur2: '#2a2c36', belly: '#d9dbe2', eye: '#f4cf52', pattern: 'mask', size: 0.94, label: 'gato ratero' },
+    persa:     { kind: 'cat', fur: '#ead2b0', fur2: '#b98a5a', belly: '#fff6e8', eye: '#e8892c', pattern: 'plain', fluffy: true, size: 1.08, label: 'gata persa' },
+    montes:    { kind: 'cat', fur: '#9d9283', fur2: '#4b4037', belly: '#e2d8c9', eye: '#d8c23c', pattern: 'tabby', fluffy: true, size: 1.06, label: 'gato montés' },
     /* roedores */
     mouse:     { kind: 'rodent', fur: '#a9a9b3', fur2: '#7c7c88', belly: '#e2e2e8', eye: '#1c1c22', ear: 'round', earSize: 1.25, tail: 'thin', size: 0.86, teeth: true, label: 'ratón' },
     rat:       { kind: 'rodent', fur: '#75645a', fur2: '#4c3e37', belly: '#ae9e90', eye: '#d23a3a', ear: 'round', earSize: 1, tail: 'thin', size: 1.05, teeth: true, label: 'rata' },
@@ -33,6 +35,8 @@
     hamster:   { kind: 'rodent', fur: '#ebb372', fur2: '#c08543', belly: '#fff3e0', eye: '#1c1c22', ear: 'round', earSize: 0.85, tail: 'none', size: 0.96, cheeks: true, label: 'hámster' },
     jerboa:    { kind: 'rodent', fur: '#dcb978', fur2: '#a3844a', belly: '#fff7e4', eye: '#1c1c22', ear: 'tall', tail: 'tuft', size: 0.9, label: 'jerbo' },
     chipmunk:  { kind: 'rodent', fur: '#c98a4a', fur2: '#4a2f1c', belly: '#f8ead2', eye: '#1c1c22', ear: 'round', earSize: 0.8, tail: 'bushy', size: 0.9, stripes: true, teeth: true, label: 'ardilla listada' },
+    chinchilla: { kind: 'rodent', fur: '#a9b1bc', fur2: '#6f7784', belly: '#f1f3f6', eye: '#1c1c22', ear: 'round', earSize: 1.45, tail: 'bushy', size: 1.0, chubby: true, label: 'chinchilla' },
+    lemming:   { kind: 'rodent', fur: '#b98a52', fur2: '#2f2724', belly: '#efe0c4', eye: '#1c1c22', ear: 'small', tail: 'stub', size: 0.92, chubby: true, label: 'lemming' },
     /* perros: los Fieles. Más grandes que todos, sentados derechos y todavía con collar. */
     mastin:    { kind: 'dog', fur: '#b98a52', fur2: '#4a3424', belly: '#e8cfa4', eye: '#2a1a12', ear: 'drop', tail: 'long', pattern: 'mask', size: 1.55, collar: '#b8323a', label: 'mastín' },
     pastor:    { kind: 'dog', fur: '#b4763a', fur2: '#2b2522', belly: '#d9a868', eye: '#2a1a12', ear: 'prick', tail: 'long', pattern: 'saddle', size: 1.5, collar: '#3a6fb0', label: 'perro pastor' },
@@ -43,6 +47,10 @@
   // Los ladrones tienen una variante "con botín": el mismo animal con un saco a cuestas.
   SPECIES.bandit_loot = { ...SPECIES.bandit, sack: true };
   SPECIES.chipmunk_loot = { ...SPECIES.chipmunk, sack: true };
+  // Los que bajan con nieve en el lomo tienen una variante nevada: el mismo animal hasta que se la sacude.
+  // (En el tablero los viste js/walkers.js; esta es la versión sin equipo.)
+  SPECIES.lemming_nieve = { ...SPECIES.lemming, snowcoat: true };
+  SPECIES.montes_nieve = { ...SPECIES.montes, snowcoat: true };
 
   const PINK = hex('#f0a9b4'), PINK2 = hex('#d68c99'), DARK = hex('#17131c'), WHITE = hex('#ffffff'), GOLD = hex('#f1c74c');
   const FLESH = '#d9aa9f', TAIL = hex('#cf9590'), TAIL2 = hex('#b47d7c');
@@ -62,6 +70,7 @@
   /** f: { sway: -1|0|1, blink, attack, mouth } */
   function sit(look, f = {}) {
     const sp = SPECIES[look] || SPECIES.tabby;
+    if (sp.snowcoat) return snowy(sit(look.replace('_nieve', ''), f), 5);
     return sp.kind === 'cat' ? sitCat(sp, f) : sp.kind === 'dog' ? sitDog(sp, f) : sitRodent(sp, f);
   }
 
@@ -281,6 +290,7 @@
    *            contorno. G es la geometría de este cuadro (centros, radios, vaivén). */
   function walk(look, frame = 0, o = null) {
     const sp = SPECIES[look] || SPECIES.mouse;
+    if (sp.snowcoat) return snowy(walk(look.replace('_nieve', ''), frame, o), frame + 3);
     if (sp.kind === 'dog') return walkDog(sp, frame);
     return sp.kind === 'cat' ? walkCat(sp, frame, o || PLAIN) : walkRodent(sp, frame, o || PLAIN);
   }
@@ -652,9 +662,102 @@
     p.set(Math.round(cx + sx[0] * w), Math.round(base + sx[1] * h * 0.62), hex('#ffd66a'));
   }
 
+  /** Hilo de humo de un fuego recién apagado: sube en zigzag desde (x, y). */
+  function smoke(p, x, y) {
+    const a = hex('#b9c1ca'), b = hex('#8e97a2');
+    [[0, 0, b], [1, -2, a], [0, -4, a], [-1, -6, b], [0, -8, a], [1, -10, b]].forEach(([dx, dy, c]) => { p.set(x + dx, y + dy, c); if (dy > -8) p.set(x + dx, y + dy - 1, c); });
+  }
+
+  /** La hoguera grande del mapa (H): ronda de piedras, dos leños cruzados, brasas y una llama alta en tres cuadros. */
+  function hoguera(fr = 0) {
+    const p = new Px(56, 72).origin(28, 60);
+    const st = ramp(hex('#7f868d')), log = ramp(hex('#6b4a2e'));
+    p.ellipse(0, -2.5, 11, 3.6, ramp(hex('#4a4148')));                              // ceniza y tierra quemada
+    p.ellipse(-12.5, -6, 1.8, 1.5, st, { sep: true }); p.ellipse(12.5, -6, 1.8, 1.5, st, { sep: true }); // las piedras de atrás
+    p.rect(-5, -6, 10, 3, hex('#ff7a2a')); p.rect(-4, -7, 8, 1, hex('#ff9d3a'));    // brasas
+    p.set(-2, -6, hex('#ffd27a')); p.set(3, -5, hex('#ffd27a'));
+    flames(p, 0, -7, 8, fr);
+    // dos leños cruzados (17 px) por delante de la llama, con la corteza iluminada y el corte claro en la punta
+    for (const s of [-1, 1]) {
+      p.line(-8 * s, -2, 8 * s, -9, log.d1); p.line(-8 * s, -3, 8 * s, -10, log.m); p.line(-8 * s, -4, 8 * s, -11, s < 0 ? log.l1 : log.m);
+      p.set(8 * s, -11, hex('#e8d2a6')); p.set(8 * s, -10, hex('#c9ac7c'));
+    }
+    p.set(0, -6, hex('#ffd27a')); p.set(-1, -5, hex('#ff7a2a')); p.set(1, -5, hex('#ff7a2a')); // el cruce, al rojo
+    // la ronda: cinco piedras por delante (con las dos de atrás, siete)
+    for (const [x, y] of [[-10.5, -2], [-6, 0.4], [-0.5, 1], [5, 0.4], [9.5, -2]]) p.ellipse(x + 0.5, y, 2.7, 1.9, st, { sep: true });
+    p.outline(0.66);
+    return p;
+  }
+
+  /** El Molino del margen: casa de piedra, techo de tablas y la Rueda, que gira en seis cuadros (7,5° cada uno:
+   *  con ocho paletas, seis cuadros cierran el ciclo). Nevado, con carámbanos y el agua hecha hielo. */
+  let millHouse = null;
+  function molino(fr = 0) {
+    if (!millHouse) {
+      const h = new Px(72, 80).origin(36, 70);
+      const stone = ramp(hex('#8b9299')), plank = ramp(hex('#6b4a2e'));
+      // casa de piedra de 24×20
+      h.rect(-24, -20, 24, 20, stone.m); h.rect(-24, -20, 3, 20, stone.l1); h.rect(-3, -20, 3, 20, stone.d1);
+      for (let y = -17; y < 0; y += 4) for (let x = -23 + ((y + 20) % 8 ? 0 : 3); x < -2; x += 6) { h.rect(x, y, 4, 1, stone.d1); h.set(x + 4, y - 1, stone.d1); h.set(x + 1, y - 2, stone.l1); }
+      // hastial y techo a dos aguas de tablas
+      h.poly([[-24, -20], [-12, -31], [0, -20]], stone.m);
+      h.poly([[-24, -20], [-12, -31], [-18, -20]], stone.l1);
+      for (let i = 0; i <= 14; i++) { // dos faldones gruesos, tabla a tabla
+        const xl = -27 + i, xr = 3 - i, y = -19 - Math.round(i * 0.93);
+        for (let j = 0; j < 4; j++) { h.set(xl, y + j, j === 0 ? plank.l1 : i % 3 === 0 ? plank.d1 : plank.m); h.set(xr, y + j, j === 0 ? plank.m : i % 3 === 0 ? plank.d2 : plank.d1); }
+      }
+      h.rect(-13, -34, 3, 3, plank.d1);                                            // cumbrera
+      h.rect(-14, -7, 4, 7, hex('#2a2024')); h.set(-11, -4, hex('#c9a23a'));      // puerta oscura con su tirador
+      h.rect(-21, -13, 3, 3, hex('#2a2024')); h.set(-21, -13, hex('#ffcf7a')); h.set(-20, -12, hex('#ff9d3a')); // una ventana con rescoldo adentro
+      // el agua del caz, hecha hielo, bajo la rueda
+      h.ellipse(13, 0.5, 15, 2.6, ramp(hex('#a8d3ea')));
+      h.line(4, 0, 12, 1, hex('#e4f4fc')); h.line(16, -1, 24, 0, hex('#e4f4fc')); h.line(9, 2, 13, 1, hex('#7fb6d6'));
+      h.outline(0.66);
+      const sn = snowy(h, 11);
+      // la nieve se asienta también sobre los faldones (tan inclinados que snowy() no los alcanza)
+      for (let i = 0; i <= 14; i++) {
+        const xl = -27 + i, xr = 3 - i, y = -19 - Math.round(i * 0.93);
+        sn.set(xl, y - 1, hex('#f4f8fc')); sn.set(xl, y, hex(i % 4 === 1 ? '#dce7f1' : '#f4f8fc')); if (i % 3) sn.set(xl, y + 1, hex('#dce7f1'));
+        sn.set(xr, y - 1, hex('#dce7f1')); sn.set(xr, y, hex(i % 4 === 2 ? '#a9bccf' : '#dce7f1'));
+      }
+      // carámbanos bajo el alero
+      const ice = hex('#dceaf6'), ice2 = hex('#a9c8e2');
+      for (const [x, len] of [[-25, 3], [-21, 5], [-16, 2], [-6, 4], [-2, 3]]) for (let j = 0; j < len; j++) sn.set(x, -19 + j, j === len - 1 ? ice2 : ice);
+      millHouse = sn;
+    }
+    const p = new Px(72, 80).origin(36, 70);
+    p.d.set(millHouse.d);
+    // la Rueda: aro de madera con la luz arriba a la izquierda, ocho rayos y ocho paletas
+    const w = new Px(72, 80).origin(36, 70);
+    const cx = 14, cy = -14, rad = 13, a0 = (fr % 6) * (Math.PI / 24);
+    const rim = ramp(hex('#5e4027')), pad = ramp(hex('#7a5a38'));
+    for (let i = 0; i < 8; i++) {
+      const a = a0 + i * Math.PI / 4, c = Math.cos(a), sn = Math.sin(a);
+      w.line(cx, cy, cx + c * (rad - 1), cy + sn * (rad - 1), rim.d1);             // rayo
+      const q = (r, t) => [cx + c * r - sn * t, cy + sn * r + c * t];              // paleta de 3×5, de canto al aro
+      w.poly([q(rad - 2.5, -1.5), q(rad + 2.5, -1.5), q(rad + 2.5, 1.5), q(rad - 2.5, 1.5)], sn < -0.3 ? pad.l1 : sn > 0.5 ? pad.d1 : pad.m);
+    }
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const lit = c * -0.6 + sn * -0.8;
+      w.set(cx + c * rad, cy + sn * rad, lit > 0.45 ? rim.l1 : lit < -0.5 ? rim.d1 : rim.m);
+      w.set(cx + c * (rad - 1), cy + sn * (rad - 1), lit > 0.45 ? rim.m : rim.d1);
+    }
+    w.ellipse(cx + 0.5, cy + 0.5, 2.4, 2.4, ramp(hex('#3a2a1e'))); w.set(cx, cy, hex('#8a6238'));
+    w.outline(0.66);
+    // la nieve se queda arriba aunque la Rueda gire: un copete fijo sobre el aro
+    for (let x = -5; x <= 5; x++) { const y = cy - Math.round(Math.sqrt(rad * rad - x * x)) - 1; if (w.get(cx + x, y + 1)) w.set(cx + x, y, hex(Math.abs(x) > 3 ? '#dce7f1' : '#f4f8fc')); }
+    p.blit(w, -36, -70);
+    return p;
+  }
+
   /* ------------------------------------------------- asientos de unidad */
-  /** Devuelve { px, seatX, seatY }: el lienzo y dónde se apoyan las patas de la unidad (relativo a su origen). */
+  /** Devuelve { px, seatX, seatY }: el lienzo y dónde se apoyan las patas de la unidad (relativo a su origen).
+   *  fr: el cuadro. Brasero y fogata tienen tres de llama (0 a 2), los mismos tres al rojo vivo
+   *  ('e0' a 'e2': la brasa del nivel 3, que la nieve no apaga) y 'off', apagados y humeando. */
   function base(kind, fr = 0) {
+    const hot = typeof fr === 'string' && fr[0] === 'e';
+    if (hot) fr = Number(fr.slice(1)) || 0;
     const p = new Px(64, 56).origin(32, 44);
     const wood = ramp(hex('#8a6238')), woodD = ramp(hex('#5e4027')), stone = ramp(hex('#8b9299')), dirt = ramp(hex('#9b7a4b'));
     let seatX = 0, seatY = 0;
@@ -697,9 +800,14 @@
         const tin = ramp(hex('#8d969e')), ember = hex('#ff8a3a');
         p.rect(5, -15, 14, 15, tin.m); p.rect(5, -15, 4, 15, tin.l1); p.rect(16, -15, 3, 15, tin.d1);
         p.rect(4, -16, 16, 2, tin.l2); p.rect(5, -1, 14, 1, tin.d2);
-        for (const [x, y] of [[8, -10], [12, -12], [15, -8], [10, -5], [14, -4]]) { p.rect(x, y, 2, 2, ember); p.set(x, y, hex('#ffd27a')); }
-        flames(p, 12, -16, 6, fr);
-        p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#6d7a52')));
+        const off = fr === 'off', cold = hex('#5a3a2e');
+        if (hot) { // al rojo vivo: la lata misma se pone colorada de abajo hacia arriba
+          for (let y = -9; y < -1; y++) for (let x = 5; x < 19; x++) p.set(x, y, mix(p.get(x, y), hex(y > -5 ? '#ff5a2a' : '#e8642a'), y > -5 ? 0.62 : y > -7 ? 0.42 : 0.2));
+          p.rect(5, -1, 14, 1, hex('#a83a1e'));
+        }
+        for (const [x, y] of [[8, -10], [12, -12], [15, -8], [10, -5], [14, -4]]) { p.rect(x, y, 2, 2, off ? cold : hot ? hex('#ffd27a') : ember); p.set(x, y, off ? hex('#7a5244') : hot ? hex('#fff4c8') : hex('#ffd27a')); }
+        if (off) { p.rect(6, -17, 12, 1, hex('#3a3238')); smoke(p, 12, -17); } else flames(p, 12, -16, hot ? 7 : 6, fr);
+        p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#7a5a44'))); // la manta
         seatX = -7; seatY = -3; break;
       }
       case 'fogata': {
@@ -707,8 +815,14 @@
         const st2 = ramp(hex('#8b9299')), twig = hex('#6b4a2e');
         for (const [x, y] of [[5, -2], [9, -1], [14, -1], [18, -2], [7, -5], [17, -5]]) p.ellipse(x, y, 2.6, 1.8, st2, { sep: true });
         p.line(8, -3, 16, -7, twig); p.line(8, -7, 16, -3, twig); p.line(12, -2, 12, -8, twig);
-        p.rect(9, -5, 6, 2, hex('#ff7a2a')); p.set(11, -5, hex('#ffd27a')); p.set(13, -4, hex('#ffd27a'));
-        flames(p, 12, -6, 5, fr);
+        const off = fr === 'off';
+        p.rect(9, -5, 6, 2, hex(off ? '#5a3a2e' : '#ff7a2a')); p.set(11, -5, hex(off ? '#7a5244' : '#ffd27a')); p.set(13, -4, hex(off ? '#7a5244' : '#ffd27a'));
+        if (hot) { // al rojo vivo: un lecho de brasas ancho y casi blanco entre las piedras
+          p.rect(7, -5, 10, 3, hex('#ff8a3a')); p.rect(8, -4, 8, 1, hex('#ffd27a'));
+          for (const x of [9, 12, 14]) p.set(x, -4, hex('#fff4c8'));
+          p.set(6, -3, hex('#ff5a2a')); p.set(17, -3, hex('#ff5a2a'));
+        }
+        if (off) smoke(p, 12, -7); else flames(p, 12, -6, hot ? 6 : 5, fr);
         p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#7d6a4a')));
         seatX = -7; seatY = -3; break;
       }
@@ -1041,12 +1155,14 @@
   }
 
   const S = {
-    SPECIES, sit, walk, base, projectile, tree, pine, snowy, bush, shelf, crate, sacks, rubble, car, lamp, antenna, pipe, chimney, spawn, exit, mound, get, mask,
+    SPECIES, sit, walk, base, hoguera, molino, projectile, tree, pine, snowy, bush, shelf, crate, sacks, rubble, car, lamp, antenna, pipe, chimney, spawn, exit, mound, get, mask,
     // piezas compartidas con js/poses.js
     parts: { eyes, crown, thinTail, flames, GAIT, PINK, PINK2, DARK, WHITE, GOLD, FLESH, WHISKER, TAIL, TAIL2 },
     sitSprite: (look, f = {}) => get(`sit|${look}|${f.sway || 0}|${f.blink ? 1 : 0}|${f.attack ? 1 : 0}|${f.mouth ? 1 : 0}`, () => sit(look, f)),
     walkSprite: (look, fr) => get(`walk|${look}|${fr}`, () => walk(look, fr)),
     baseSprite: (kind, fr = 0) => get(`base|${kind}|${fr}`, () => base(kind, fr)),
+    hogueraSprite: (fr = 0) => get(`hoguera|${fr}`, () => hoguera(fr)),
+    molinoSprite: (fr = 0) => get(`molino|${fr}`, () => molino(fr)),
     projSprite: (kind) => get(`proj|${kind}`, () => projectile(kind)),
   };
   TD.sprites = S;

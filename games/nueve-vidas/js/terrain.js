@@ -107,6 +107,26 @@
       water: ['#7fa9c9', '#a7c8e0', '#c5dded', '#eef6fc'],
       mood: { ambient: [214, 222, 242], sun: [225, 238, 255, 0.36], shadow: { c: -0.7, d: -0.32, a: 0.28 }, shafts: { rgb: '230,240,255', a: 0.08, n: 3 }, particles: 'snow', haze: '225,235,250', vignette: 0.38 },
     },
+    /* Capítulo 5 · noche de nevada junto al río helado: todo azul, y lo único tibio son los fuegos. */
+    nevada: {
+      ground: 'snow', floor: 'snowpath', wob: 2.2, tree: 'nevado', block: 'tree', pole: 'lamp', frozen: true, snowy: true, music: 'invierno',
+      scenery: [['tree', 7], ['car', 2], ['rubble', 2], ['lamp', 1]],
+      grass: ['#7f90ad', '#b6c3d8', '#c9d4e4', '#dde5f0'],
+      path: ['#4a5160', '#646d7e', '#7c8597', '#939cad'], wall: '#55607a', slush: '#6e6454',
+      concrete: ['#6a737e', '#838c97', '#9aa3ad', '#b1b9c2'],
+      water: ['#4f8fb4', '#7fb6d6', '#a8d3ea', '#e4f4fc'],
+      mood: { ambient: [104, 120, 172], sun: [170, 195, 255, 0.2], shadow: { c: -0.9, d: -0.36, a: 0.3 }, shafts: null, particles: 'snow', haze: '150,170,220', vignette: 0.55, unitGlow: true, lamps: false },
+    },
+    /* Capítulo 5 · amanecer de helada en el rastrojo: surcos escarchados, tallos cortados y luz rosa. */
+    helada: {
+      ground: 'stubble', floor: 'snowpath', wob: 2.4, tree: 'nevado', block: 'sacks', pole: 'lamp', frozen: true, snowy: true, music: 'invierno',
+      scenery: [['sacks', 5], ['tree', 4], ['bush', 2]],
+      grass: ['#8f8aa6', '#b8b3c9', '#d8d2e2', '#f1ecf4'], stalks: ['#8a6f3a', '#b8954e'],
+      path: ['#5b4f48', '#76695f', '#908276', '#a99b8e'], wall: '#4a3f3a', slush: '#7a6046',
+      concrete: ['#77737f', '#8f8b97', '#a6a2ad', '#bdb9c3'],
+      water: ['#7c98b6', '#a2bcd4', '#c2d6e8', '#eef5fb'],
+      mood: { ambient: [148, 138, 178], sun: [255, 178, 140, 0.34], shadow: { c: -1.6, d: -0.44, a: 0.32 }, shafts: { rgb: '255,190,160', a: 0.08, n: 3 }, particles: 'frost', haze: '255,200,200', vignette: 0.5, unitGlow: true, lamps: false, frost: [104, 146, 226] },
+    },
   };
 
   const PATH_CH = new Set(['#', 'S', 'E']);
@@ -271,6 +291,22 @@
       else if (hash2(x, y + 1, s + 5) < 0.004) c = g[1];         // su sombra
       // tallos secos, solo en algunos manchones
       if (vnoise(x, y, 23, s + 7) > 0.68 && hash2(x >> 1, y >> 3, s + 6) < 0.02 && (y & 7) > 4) c = hex('#8a7a5a');
+      return c;
+    },
+    /** Rastrojo helado: surcos a lo largo, escarcha encima y los tallos cortados que asoman en hileras. */
+    stubble(x, y, g, s, th) {
+      const n = vnoise(x, y / 1.5, 19, s) * 0.7 + vnoise(x, y, 6, s + 1) * 0.3;
+      let c = n < 0.34 ? g[1] : n < 0.72 ? g[2] : g[3];
+      const yy = y + Math.round((vnoise(x, 0, 23, s + 2) - 0.5) * 6);     // los surcos ondulan un poco
+      const row = ((yy % 11) + 11) % 11, band = Math.floor(yy / 11);
+      if (row === 10 && hash2(x >> 2, band, s + 3) < 0.62) c = tone(c, -0.12); // sombra del surco, a trazos
+      const tuft = hash2(x >> 1, band, s + 4);
+      if (tuft < 0.16 && row >= 7 && row <= 9) {                         // tallo cortado, de dos píxeles de ancho
+        const st = (th && th.stalks) || ['#8a6f3a', '#b8954e'];
+        if (row === 9) c = hex(st[0]);
+        else if (row === 8 || tuft < 0.08) c = hex(st[1]);
+      }
+      if (hash2(x, y, s + 5) < 0.005) c = 0xffffffff;                    // destello de la escarcha
       return c;
     },
     roof(x, y, g, s) {

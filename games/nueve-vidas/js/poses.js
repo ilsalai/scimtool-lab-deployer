@@ -1,8 +1,9 @@
 /* Nueve Vidas · posturas de las unidades.
  * La silueta cuenta qué hace cada una: el tirador está de pie con su honda, el
  * luchador agazapado con las garras afuera, el de control grita por un
- * megáfono o toca el silbato, el artillero carga su catapulta y el
- * francotirador apunta con una cerbatana larga. Las mejoras se ven: bufandas,
+ * megáfono o toca el silbato, el artillero carga su catapulta, el
+ * francotirador apunta con una cerbatana larga y la de apoyo se sienta con
+ * bufanda junto a su fuego, las patas hacia la llama. Las mejoras se ven: bufandas,
  * gorras, cascos y armaduras hechas con lo que dejaron los Bípedos.
  *
  * El equipo apunta siempre a la derecha (hacia el enemigo; el renderizador
@@ -86,10 +87,11 @@
 
   /* ------------------------------------------------------------- cabezas */
   function eyesFor(p, b, cx, y, gap, o) {
-    if (o.closed) { // ojos apretados del que grita: arcos ^
+    if (o.closed) { // ojos apretados del que grita (o entornados de gusto): arcos ^. o.lid: su color, si el pelo de alrededor es oscuro
+      const c = o.lid || DARK;
       for (const s of [-1, 1]) {
         const x0 = s < 0 ? cx - gap - 2 : cx + gap - 1;
-        p.set(x0, y + 1, DARK); p.set(x0 + 1, y, DARK); p.set(x0 + 2, y + 1, DARK);
+        p.set(x0, y + 1, c); p.set(x0 + 1, y, c); p.set(x0 + 2, y + 1, c);
       }
       return;
     }
@@ -625,7 +627,69 @@
     return { hy, ny: hd.ny, tip: null };
   }
 
-  const POSES = { stand, crouch, pounce, howl, aim, operate };
+  /** Con qué se atiza: de la mano (x0, y0) a la punta (x1, y1). El atizador es una varilla de lata con la
+   *  punta al rojo; la rama, una ramita con su horquilla y una brasa en la punta. */
+  function poker(p, x0, y0, x1, y1, kind) {
+    const hot = hex('#ff8a3a'), glow = hex('#ffd27a');
+    const n = Math.hypot(x1 - x0, y1 - y0) || 1, dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+    if (kind === 'rama') {
+      p.line(x0, y0, x1, y1, M.woodD.m);
+      const fx = x0 + dx * n * 0.5, fy = y0 + dy * n * 0.5;                    // la horquilla, a media rama
+      p.line(fx, fy, fx + dx * 2.2 + dy * 2.2, fy + dy * 2.2 - dx * 2.2, M.woodD.l1);
+      p.set(x0 - dx * 1.5, y0 - dy * 1.5, M.woodD.d1);                         // el cabo que asoma detrás de la mano
+    } else {
+      p.line(x0, y0, x1, y1, M.tin.m);
+      p.set(x0 + dx * 2, y0 + dy * 2, M.tin.l2);
+      p.set(x0 - dx * 1.5, y0 - dy * 1.5, M.tin.d1); p.set(x0 - dx * 2.5, y0 - dy * 2.5, M.tin.d1); // el mango, doblado en gancho
+      p.set(x0 - dx * 2.5 + dy, y0 - dy * 2.5 - dx, M.tin.d1);
+    }
+    p.set(x1 - dx, y1 - dy, hot); p.set(x1, y1, kind === 'rama' ? glow : hot);
+    return [R(x1), R(y1)];
+  }
+
+  /** Al calor: la unidad de apoyo, sentada junto a su fuego con las patas hacia la llama y los ojos
+   *  entornados de gusto. No ataca: de tanto en tanto atiza (anticipación y golpe). El fuego queda a su
+   *  derecha, en el asiento (brasero o fogata); el atizador entra por arriba del tacho y la rama baja a las brasas. */
+  function warm(p, b, o) {
+    const { k, fur, sp } = b, a = o.art, st = o.state, cheer = st === 'cheer';
+    const by = R(-8.6 * k) + o.dip, rx = 5.6 * k, ry = 7 * k;
+    legs(p, b);
+    tail(p, b, -3.4 * k, by + 4 * k, o.sway, { dir: -1 });
+    p.ellipse(0, by, rx, ry, fur);
+    marks(p, b, 0, by, rx, ry);
+    chest(p, b, 0, by + 1.2 * k, 3.4 * k, 4.8 * k);
+    const hy = R(by - 9.4 * k);
+    // Sobre el antifaz oscuro de la chinchilla, los ojos entornados se dibujan claros: en negro se pierden.
+    const hd = headFor(p, b, 0, hy, { closed: st === 'idle', lid: !b.cat && sp.chubby ? b.belly.l1 : null, blink: st === 'blink', puff: b.cat && !!sp.fluffy, mouth: cheer ? 'open' : st === 'strike' ? 'o' : undefined });
+    const sh = [[-4.2 * k, by - 3.4 * k], [4.2 * k, by - 3.4 * k]];
+    const stick = a.gear === 'rama' ? 'rama' : 'atizador', down = stick === 'rama';
+    const fist = [R(9.4 * k), R(by - 12.6 * k)];
+    // La pata de atrás va primero: la bufanda le cae encima.
+    if (cheer) arm(p, b, sh[0][0], sh[0][1], -fist[0], fist[1]);
+    else arm(p, b, sh[0][0], sh[0][1], R(6.4 * k), R(by + 1.6 * k), { bend: -1 }); // abierta hacia la llama
+    // La bufanda, desde el primer nivel: es lo que la distingue de las unidades de ataque. Después de la cabeza: si no, la tapa.
+    scarf(p, b, R(hy + 5 * k), scarfCol(a.scarf), -1);
+    // La otra pata lleva la herramienta.
+    let hx, hy2, tip;
+    if (cheer) { // los dos puños arriba, con la herramienta en alto
+      [hx, hy2] = fist;
+      tip = poker(p, hx, hy2 + 2, hx + 1, hy2 - 8, stick);
+    } else if (st === 'windup') { // la levanta para atizar
+      hx = R(6.6 * k); hy2 = R(by - 4.6 * k);
+      tip = poker(p, hx, hy2, hx + 5, hy2 - 8, stick);
+    } else if (st === 'strike') { // la hunde en el fuego: saltan chispas
+      hx = R(11 * k); hy2 = R(by + 2 * k) - (down ? 0 : 6);
+      tip = down ? poker(p, hx, hy2, hx + 7, hy2 + 5, stick) : poker(p, hx, hy2, hx + 8, hy2 - 3, stick);
+      for (const [dx, dy, c] of [[1, -4, '#ffd27a'], [3, -6, '#fff4c8'], [-2, -5, '#ff8a3a'], [4, -2, '#ffd27a']]) p.set(tip[0] + dx, tip[1] + dy, hex(c));
+    } else { // reposo: la punta de la herramienta, en el fuego
+      hx = R(8 * k); hy2 = R(by - 1 * k);
+      tip = down ? poker(p, hx, hy2, hx + 8, hy2 + 5, stick) : poker(p, hx, hy2, hx + 7, hy2 - 5, stick);
+    }
+    arm(p, b, sh[1][0], sh[1][1], hx, hy2);
+    return { hy, ny: hd.ny, tip: null, tailDir: -1, tailY: by + 4 * k };
+  }
+
+  const POSES = { stand, crouch, pounce, howl, aim, operate, warm };
 
   function draw(def, level, state, dip, sway) {
     const sp = SPR.SPECIES[def.look] || SPR.SPECIES.tabby;

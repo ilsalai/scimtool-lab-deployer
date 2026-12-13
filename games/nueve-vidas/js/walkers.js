@@ -9,6 +9,8 @@
  *   tanques     cabeza gacha, yelmo de cocina (colador, cazo) y placas de tapa o de lata
  *   jefes       cabeza alta, corona, manto con armiño, cetro y joyas
  *   ladrones    antifaz y una funda de almohada: plana a la ida, repleta y brillante a la vuelta
+ *   nieve       gorro de lana con pompón y un montón de nieve en el lomo; cuando se la sacude
+ *               sobre un fuego queda el gorro y nada más
  *   ecos        pálidos, a medio borrar, con un aro y una llamita: ya no son de este mundo
  * Todo está hecho con cosas que dejaron los Bípedos. La receta de cada enemigo
  * vive en js/data/enemies.js → art: { role, pose, ... }; aquí cada pieza se
@@ -31,6 +33,8 @@
   };
   const CLOTH = { rojo: M.red, azul: M.blue, turquesa: M.teal, ocre: M.ochre, amarillo: M.yellow, blanco: M.white };
   const LAMP = hex('#fff6c2'), GLINT = pack(255, 255, 255, 235);
+  const SNOW = { top: hex('#ffffff'), m: hex('#f4f8fc'), d: hex('#dce7f1'), edge: hex('#a9bccf') };
+  const POMPOM = { l2: SNOW.top, l1: SNOW.top, m: SNOW.m, d1: SNOW.d, d2: SNOW.edge, isRamp: true };
 
   /* ------------------------------------------------------------ posturas */
   // Cómo se deforma el paso de la especie (ver walk en js/sprites.js). Gatos y roedores tienen otra proporción.
@@ -184,6 +188,20 @@
       p.line(x0 - 1, yb + 1, x1 + 1, yb + 1, m.l2); p.line(x0, yb, x1, yb, m.d1);                            // boca
       p.rect(x0 - R(5.4 * k), yb - 2, R(5.4 * k), 2, M.leather); p.line(x0 - R(5.4 * k), yb - 2, x0 - 1, yb - 2, M.iron.m); // mango
       p.rect(x0 + 2, yb - h + 1, 2, 2, m.l2);                                                               // brillo
+    },
+    /** Gorro de lana: un calcetín viejo con la vuelta blanca, una lista y el pompón caído hacia atrás. */
+    gorro(p, G, s) {
+      const { k, hx } = G, yb = G.eye[1] - 2, m = CLOTH[s.a.wool] || M.red, w = M.white;
+      const cx = hx - (G.cat ? 0.9 : 0.6) * k, rx = (G.cat ? 4.5 : 3.9) * k, ry = (G.cat ? 4.6 : 4.2) * k;
+      dome(p, cx, yb - 1, rx, ry, m);
+      for (let x = R(cx - rx * 0.8); x < cx + rx * 0.8; x++) p.over(x, R(yb - 1 - ry * 0.52), m.l2);       // la lista
+      for (let x = R(cx - rx) - 1; x <= R(cx + rx); x++) {                                                 // la vuelta, de punto
+        const rib = (x + 100) % 2 === 0;
+        p.set(x, yb - 1, rib ? w.l2 : w.m); p.set(x, yb, rib ? w.m : w.d1);
+      }
+      const px = R(cx - rx * 0.62), py = R(yb - 1 - ry * 0.86);                                            // el pompón, caído hacia atrás
+      p.ellipse(px, py, 2.5 * k, 2.4 * k, POMPOM);
+      p.set(px - 1, py - 1, WHITE);
     },
   };
 
@@ -353,6 +371,33 @@
     },
   };
 
+  /* Nieve en el lomo: un montón blanco, de bordes azulados, que sigue la curva del lomo y se
+   * asienta con el paso. Solo mientras va cargado (loaded): al sacudírsela sobre un fuego,
+   * desaparece. Dos copos se le van cayendo por detrás. */
+  PIECES.snow = {
+    front(p, G, s) {
+      if (!s.loaded) return;
+      const { k, bl, bh, bob } = G, x0 = R(-bl * 0.84), x1 = R(bl * (G.cat ? 0.42 : 0.3)), mid = (x0 + x1) / 2, half = (x1 - x0) / 2;
+      const high = (G.cat ? 3.4 : 3.2) * k - (bob > 0 ? 0.5 : 0);
+      for (let x = x0; x <= x1; x++) {
+        const u = (x - mid) / half, lump = 0.82 + 0.18 * Math.cos(u * 5.2 + 0.8);           // dos jorobas suaves
+        const top = R(backY(G, x) - 0.6 - high * Math.sqrt(Math.max(0, 1 - u * u)) * lump);
+        const bottom = R(backY(G, x) + bh * 0.28 + ((x + 60) % 3 === 0 ? 1 : 0));           // cae por el costado, a mordiscos
+        for (let y = top; y <= bottom; y++) {
+          const t = (y - top) / Math.max(1, bottom - top);
+          p.set(x, y, y === top ? SNOW.top : y === bottom ? SNOW.edge : t > 0.62 || u > 0.72 ? SNOW.d : SNOW.m);
+        }
+      }
+      if (G.cat && G.tailAt) { const [tx, ty] = G.tailAt(0.96); p.ellipse(tx, ty - 0.6 * k, 1.9 * k, 1.5 * k, SNOW.m); p.set(R(tx), R(ty - 1.6 * k), SNOW.top); } // y un poco en la punta de la cola
+    },
+    after(p, G, s) {
+      if (!s.loaded) return;
+      const { k, bl, by, bh, fr } = G, x = R(-bl - 2.2 * k), y = R(by - bh * 0.6);
+      p.set(x - (fr % 2), y + fr * 2, SNOW.m);
+      p.set(x - 3 + (fr % 2), y - 3 + ((fr + 2) % 4) * 2, SNOW.d);
+    },
+  };
+
   /* Regalía de jefe: manto con armiño sobre el lomo, corona alta, collar y cetro. */
   PIECES.regalia = {
     back(p, G, s) { // el cetro va detrás del cuerpo, atado a la silla
@@ -434,11 +479,12 @@
   };
 
   /* -------------------------------------------------------------- montaje */
-  const ORDER = ['regalia', 'hood', 'armor', 'gear', 'shield', 'sack', 'scarf', 'helmet', 'goggles', 'mask', 'raspa', 'ghost'];
+  const ORDER = ['regalia', 'hood', 'armor', 'gear', 'shield', 'sack', 'snow', 'scarf', 'helmet', 'goggles', 'mask', 'raspa', 'ghost'];
   const LAYERS = ['back', 'body', 'head', 'front', 'after'];
-  const HIDES_EARS = { dedal: 1, chapita: 1, colador: 1, cazo: 1, minero: 1 };
+  const HIDES_EARS = { dedal: 1, chapita: 1, colador: 1, cazo: 1, minero: 1, gorro: 1 };
 
-  /** Dibuja un enemigo con su equipo. look: aspecto propio (los ecos); loaded: ladrón con botín. */
+  /** Dibuja un enemigo con su equipo. look: aspecto propio (los ecos); loaded: lleva su carga
+   *  (el ladrón, el botín; el que baja con nieve, la nieve que todavía no se sacudió). */
   function build(def, frame = 0, look = null, loaded = false) {
     const a = def.art;
     look = look || def.look;
