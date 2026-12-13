@@ -156,7 +156,13 @@ ahí un fuego de nivel 1 no se apaga y abriga el bolsillo; agrandarlo lo expone.
 - **Los golpes pesan**: anticipación antes de atacar, salto y zarpazo del cuerpo a cuerpo, estampón
   de la catapulta, retroceso del que recibe, una sacudida breve y una pausa de impacto de centésimas
   (se pueden apagar en el menú de pausa).
-- La interfaz es nítida y moderna, con los mismos sprites como retratos.
+- **En la partida la interfaz es nítida y discreta**, con los mismos sprites como retratos: el
+  tablero manda.
+- **Los menús son un retablo**: hojas de pergamino clavadas sobre un telón vivo, tablones de nogal
+  y una letra de píxel propia. El título es un diorama del bando al atardecer; al morir y al
+  nacer, la Rueda gira de fondo; el mapa de la campaña enseña el plano real de cada nivel y el
+  personaje espera en la estación que toca. Todo dibujado con el mismo motor de pixel art, sin
+  una sola imagen guardada.
 
 ## Sonido y música
 

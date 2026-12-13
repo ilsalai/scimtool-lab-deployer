@@ -1,12 +1,13 @@
 /* Nueve Vidas · estilos */
 :root {
-  --bg: #15201a;
-  --bg-2: #101712;
-  --panel: #1f2d25;
-  --panel-2: #27382e;
-  --line: rgba(255, 255, 255, 0.08);
-  --text: #eef2e6;
-  --muted: #a7b3a3;
+  /* Nogal, bronce y pergamino: el mismo material de los menús (css/menus.css). */
+  --bg: #17100b;
+  --bg-2: #0e0906;
+  --panel: #2f2015;
+  --panel-2: #3f2c1c;
+  --line: rgba(255, 226, 170, 0.14);
+  --text: #f6e7c1;
+  --muted: #c9b48f;
   --accent: #f1a53c;
   --accent-ink: #1b1b1b;
   --danger: #e5484d;

@@ -58,7 +58,9 @@ lento, baja sola), el sonido, la música y la sacudida de los golpes.
 games/nueve-vidas/
 ├── index.html              página única; aquí se listan los <script> de los niveles
 ├── privacidad.html         política de privacidad (página suelta; la piden las tiendas)
-├── css/style.css
+├── css/
+│   ├── style.css           la partida: tablero, HUD, tienda y panel de unidad
+│   └── menus.css           los menús «de retablo»: hojas de pergamino, tablones y marcos de píxel
 ├── js/
 │   ├── util.js             utilidades y TD.TILE (tamaño lógico de casilla)
 │   ├── nativo.js           puente con la app de las tiendas (Capacitor); en el navegador no hace nada
@@ -83,6 +85,9 @@ games/nueve-vidas/
 │   ├── anim.js             animación de combate: anticipación, salto, estampón, retroceso, sacudida
 │   ├── audio.js            efectos sintetizados con WebAudio
 │   ├── music.js            música procedural: un estilo por bando y capas que suben con la oleada
+│   ├── font.js             la letra de píxel de los rótulos: se arma como fuente al arrancar
+│   ├── menu-art.js         arte de los menús: texturas, marcos, iconos, el logotipo y el plano de cada nivel
+│   ├── menu-scenes.js      telones vivos de los menús: el diorama del título y la Rueda
 │   ├── ui.js               pantallas, HUD, tienda, panel de unidad
 │   ├── nube.js             partida en la nube; solo hace algo dentro de claude.ai
 │   └── main.js             arranque y validación del contenido
@@ -94,6 +99,7 @@ games/nueve-vidas/
     ├── smoke.mjs           prueba de humo con Chromium (Playwright)
     ├── galeria.mjs         capturas de la hoja de sprites y de cada nivel a mitad de una oleada
     ├── combate.mjs         fotos de los cuadros de un ataque, para revisar la animación
+    ├── menus.mjs           fotografía y revisa cada menú en escritorio y en teléfono
     ├── artefacto.mjs       arma la página que se publica como artefacto de claude.ai
     ├── prueba-nativo.mjs   prueba del puente con la app, con un Capacitor de mentira
     ├── icono.mjs           ícono y pantalla de inicio de la app, dibujados con el arte del juego
@@ -220,6 +226,29 @@ El registro (`js/registry.js`) revisa todo esto al cargar y explica en pantalla 
 partida: un enemigo sin vida, un `hide` sin tiempos, un `slow` escrito como porcentaje, una
 `difficulty` fuera de rango, un `cold.delay` negativo, una unidad de calor sin alcance.
 
+## Los menús
+
+Los menús tienen su propio estilo, «de retablo»: cada pantalla es una hoja de pergamino clavada
+sobre un telón vivo (el diorama del bando en el título, la Rueda girando al morir y al nacer), con
+tablones de nogal para los rótulos y la misma letra de píxel en todos los títulos. Nada de eso son
+imágenes guardadas: `js/menu-art.js` lo dibuja al arrancar con el motor de pixel art del juego y lo
+deja en variables de CSS (`--px-*`) que `css/menus.css` usa como texturas, marcos de nueve partes
+e iconos (`.pxi`).
+
+- **Una pantalla nueva** se abre con `ui.setScreen(nombre, html, escena)`. Si el contenido puede
+  crecer, va en dos partes: `.cuerpo` (lo que se desliza; se difumina abajo cuando hay más) y
+  `.pie` (los botones, siempre a la vista). Así ningún botón queda tapado en un teléfono.
+- **Rótulos largos**: `lbl('Cómo se juega', 'Ayuda')` escribe las dos versiones y el CSS muestra
+  la corta en teléfonos angostos.
+- **El mapa de niveles** dibuja el plano real de cada nivel (`TD.menuArt.routeMap`): su camino,
+  su agua y su base, con la paleta del tema. Un nivel nuevo aparece solo. En teléfono las
+  estaciones van en fila y el tamaño se mide: si no caben ni en el más chico, la fila se desliza.
+- **Iconos**: los de los menús son de píxel (`PIX` en `ui.js`); el HUD y la tienda conservan los
+  suyos (`ICONS`), que se leen mejor en chico sobre el tablero.
+- **Menos movimiento**: si el sistema lo pide, los telones se quedan quietos y no hay animaciones.
+
+Después de tocar un menú, corre `node tools/menus.mjs ./capturas` y mira las fotos.
+
 ## Herramientas
 
 ```bash
@@ -232,14 +261,16 @@ node tools/smoke.mjs ./capturas   # recorre el juego en Chromium y guarda captur
 node tools/galeria.mjs ./capturas                    # la hoja de sprites y todos los niveles
 node tools/galeria.mjs ./capturas patio-de-carga:7   # un nivel, en la oleada 7
 node tools/combate.mjs ./capturas silo 6             # los cuadros de cada ataque, ampliados
+node tools/menus.mjs ./capturas                      # todos los menús, en escritorio y en dos teléfonos
+SIZES="800x360@2t,820x1180@2t" node tools/menus.mjs ./capturas mapa   # más tamaños; solo las pantallas del mapa
 node tools/artefacto.mjs ./salida/nueve-vidas.html   # la página para publicar en claude.ai
 node tools/prueba-nativo.mjs      # comprueba el puente con la app: guardado, botón Atrás, pausa, audio
 node tools/icono.mjs              # redibuja el ícono y la pantalla de inicio en ../nueve-vidas-app/resources
 node tools/capturas-tienda.mjs ../nueve-vidas-app/capturas   # capturas en los tamaños que piden las tiendas
 ```
 
-`pruebas.js`, `simulate.js` y `artefacto.mjs` solo necesitan Node. `smoke.mjs`, `galeria.mjs` y
-`combate.mjs` abren el juego en Chromium y requieren Playwright (`npm i -g playwright`).
+`pruebas.js`, `simulate.js` y `artefacto.mjs` solo necesitan Node. `smoke.mjs`, `galeria.mjs`,
+`combate.mjs` y `menus.mjs` abren el juego en Chromium y requieren Playwright (`npm i -g playwright`).
 
 - **Pruebas**: una línea por comprobación y código de salida 0 si pasan todas. Cada una vigila un
   defecto que ya ocurrió; si arreglas otro en el motor, deja ahí su prueba.
@@ -250,6 +281,10 @@ node tools/capturas-tienda.mjs ../nueve-vidas-app/capturas   # capturas en los t
 - **Prueba de humo**: coloca unidades con clics de verdad, hace girar la Rueda y gana un nivel.
   Falla si la página da un error de consola, si una unidad no queda donde se pidió o si no llega
   a la victoria.
+- **Menús**: arma una campaña de ejemplo (tres vidas, una guerra ganada, la Crónica llena) y
+  fotografía cada pantalla en escritorio, en un teléfono de 852×393 y en el más chico que se
+  atiende, 568×320. Avisa con «¡OJO!» si algo se sale de la pantalla, si un botón queda chico
+  para el dedo o si una letra baja de tamaño, y sale con error si hubo avisos o errores de consola.
 - **Galería y combate**: para mirar el arte como lo ve el jugador. `tools/sprites.html` y
   `tools/unidades.html` se abren directamente en el navegador.
 
