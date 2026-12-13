@@ -9,7 +9,8 @@
  * voltea el sprite) y la cola va del lado contrario para no taparlo.
  *
  * Estados: 'idle' y 'blink' (con respiración, dip 0|1, y cola, sway -1|0|1),
- * 'windup' (anticipación), 'strike' (golpe) y 'pounce' (salto del cuerpo a cuerpo).
+ * 'windup' (anticipación), 'strike' (golpe), 'pounce' (salto del cuerpo a cuerpo)
+ * y 'cheer' (festejo: brazos en alto sin soltar el equipo; el cuerpo a cuerpo usa su salto).
  * Cada sprite trae `tip`: de dónde sale el disparo, relativo a su origen.
  * La ficha de cada unidad vive en js/data/towers.js → art: { pose, gear, ... }. */
 (function () {
@@ -283,6 +284,18 @@
     p.rect(x + len - 1, y - 1, 2, 4, m.d1);
     return [x + len + 1, y];
   }
+  /** La misma cerbatana, de pie como un estandarte (festejo). (x, y): el extremo de abajo. */
+  function blowpipeUp(p, x, y, len, kind) {
+    if (kind === 'pajita') {
+      for (let i = 0; i < len; i++) { const c = Math.floor(i / 3) % 2 ? hex('#f4f1ea') : hex('#d8483f'); p.set(x, y - i, c); p.set(x + 1, y - i, tone(c, -0.25)); }
+      return [x, y - len];
+    }
+    const m = kind === 'golden' ? M.gold : M.bamboo;
+    p.rect(x, y - len + 1, 2, len, m.m); p.rect(x, y - len + 1, 1, len, m.l1);
+    for (let i = 4; i < len; i += 5) { p.set(x, y - i, m.d1); p.set(x + 1, y - i, m.d2); }
+    p.rect(x - 1, y - len, 4, 2, m.d1);
+    return [x, y - len];
+  }
   /** Silbato de árbitro. (x, y): la boquilla. */
   function whistle(p, x, y, golden) {
     const m = golden ? M.gold : M.steel;
@@ -386,7 +399,7 @@
   /* -------------------------------------------------------------- posturas */
   /** De pie: tirador (honda) y control roedor (silbato). */
   function stand(p, b, o) {
-    const { k, fur } = b, a = o.art, L = o.level, st = o.state;
+    const { k, fur } = b, a = o.art, L = o.level, st = o.state, cheer = st === 'cheer';
     const by = R(-9.2 * k) + o.dip, ry = 7.2 * k;
     legs(p, b);
     tail(p, b, -3.4 * k, by + 4 * k, o.sway, { dir: -1 });
@@ -402,7 +415,9 @@
     }
     if (a.gear === 'silbato' && L >= 2) medal(p, R(-2.6 * k), R(by + 1 * k));
     const ho = { blink: st === 'blink', angry: st === 'windup' && a.gear === 'honda', squint: st === 'windup' && a.gear === 'honda' };
-    if (a.gear === 'silbato' && st !== 'idle' && st !== 'blink') { ho.puff = true; ho.closed = st === 'strike'; ho.mouth = 'o'; }
+    if (a.gear === 'silbato' && (st === 'windup' || st === 'strike')) { ho.puff = true; ho.closed = st === 'strike'; ho.mouth = 'o'; }
+    if (cheer) ho.mouth = 'open';
+    const fists = [[R(-9.4 * k), R(by - 12.6 * k)], [R(9.4 * k), R(by - 12.6 * k)]]; // puños en alto del festejo
     const hd = headFor(p, b, 0, hy, ho);
     if (a.helmet === 'bellota') acornHelmet(p, b, 0, hy, L >= 2);
     if (a.helmet === 'gorra') cap(p, b, 0, hy);
@@ -411,7 +426,11 @@
     if (a.gear === 'silbato' && L >= 1) sash(p, b, by);
     if (a.gear === 'honda') {
       const ammo = b.cat ? M.stone : M.acorn;
-      if (st === 'windup' || st === 'strike') {
+      if (cheer) { // la honda en alto
+        arm(p, b, sh[1][0], sh[1][1], fists[1][0], fists[1][1]);
+        arm(p, b, sh[0][0], sh[0][1], fists[0][0], fists[0][1]);
+        tip = slingshot(p, fists[1][0], fists[1][1], L >= 2, null);
+      } else if (st === 'windup' || st === 'strike') {
         const grip = [R(10 * k), R(by + 0.4 * k)];
         arm(p, b, sh[1][0], sh[1][1], grip[0], grip[1]);
         if (st === 'windup') {
@@ -436,6 +455,7 @@
       p.line(-3 * k, hy + 4.6 * k, wx + 1, wy, M.cord); p.line(3 * k, hy + 4.6 * k, wx + 2, wy, M.cord);
       tip = whistle(p, wx, wy, L >= 2);
       if (atMouth) { arm(p, b, sh[1][0], sh[1][1], wx + 5, wy + 2); arm(p, b, sh[0][0], sh[0][1], wx - 1, wy + 2, { bend: -1 }); }
+      else if (cheer) { arm(p, b, sh[1][0], sh[1][1], fists[1][0], fists[1][1]); arm(p, b, sh[0][0], sh[0][1], fists[0][0], fists[0][1]); }
       else { arm(p, b, sh[1][0], sh[1][1], R(3 * k), R(by + 1.2 * k)); arm(p, b, sh[0][0], sh[0][1], R(-3 * k), R(by + 1.2 * k)); }
       if (st === 'strike') for (const [dx, dy] of [[3, -3], [4, 0], [3, 3]]) p.line(tip[0] + dx, wy + dy, tip[0] + dx + 2, wy + dy + Math.sign(dy), WHITE);
     }
@@ -488,7 +508,12 @@
     for (const s of [-1, 1]) { p.rect(R(s * 3 * k - 1 * k), R(-4.5 * k), R(2 * k), R(4 * k), fur.d1); p.ellipse(s * 3.2 * k, -1, 2 * k, 1.3, pawCol(b), { sep: true }); }
     if (sp.quills) {
       const cream = hex('#e6d9be'), dark = b.dark.m, cy = by - 2 * k;
-      for (let i = 0; i < 21; i++) { const ang = Math.PI * 0.9 + (i / 20) * Math.PI * 1.2, len = 16 * k, c = i % 2 ? dark : cream; p.line(Math.cos(ang) * 4 * k, cy + Math.sin(ang) * 4 * k, Math.cos(ang) * len, cy + Math.sin(ang) * len, c); }
+      for (let i = 0; i < 21; i++) { // las mismas mejoras que agazapado: puntas rojas, y a nivel 3 más largas y con oro
+        const ang = Math.PI * 0.9 + (i / 20) * Math.PI * 1.2, len = (16 + (L >= 2 ? 2 : 0)) * k, c = i % 2 ? dark : (L >= 2 && i % 4 === 0 ? GOLD : cream);
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        p.line(ca * 4 * k, cy + sa * 4 * k, ca * len, cy + sa * len, c);
+        if (L >= 1 && i % 2 === 0 && c !== GOLD) p.line(ca * (len - 4), cy + sa * (len - 4), ca * len, cy + sa * len, M.paint);
+      }
     } else tail(p, b, 3.6 * k, by + 4 * k, 1, { bristle: true });
     p.ellipse(0, by, 5.4 * k, 7.4 * k, fur);
     marks(p, b, 0, by, 5.4 * k, 7.4 * k);
@@ -511,7 +536,8 @@
   /** Gritando por un megáfono: control de los gatos. */
   function howl(p, b, o) {
     const { k, fur } = b, a = o.art, L = o.level, st = o.state;
-    const inhale = st === 'windup', shout = st === 'strike';
+    const cheer = st === 'cheer'; // festeja gritando por el megáfono, con el otro puño en alto
+    const inhale = st === 'windup', shout = st === 'strike' || cheer;
     const by = R(-7 * k) + o.dip;
     tail(p, b, -5.4 * k, -3 * k, o.sway, { dir: -1 });
     p.ellipse(0, by, 7 * k * (inhale ? 1.08 : 1), 7 * k, fur);
@@ -527,13 +553,14 @@
     const mx = 3, my = hd.ny + 3;
     arm(p, b, 4.6 * k, by - 4 * k, 6.2 * k, my + 2.6 * k);
     const tip = megaphone(p, mx, my, (L >= 2 ? 13 : 11) * k, ang, (L >= 2 ? 5 : 4.2) * k, L >= 2 ? M.brass : M.red, L >= 2);
+    if (cheer) arm(p, b, -4.6 * k, by - 4 * k, -9.2 * k, hy - 2.4 * k);
     if (shout) for (const [dx, dy] of [[2, -5], [4, -1], [3, 3]]) p.line(tip[0] + dx, tip[1] + dy, tip[0] + dx + 2, tip[1] + dy - 1, WHITE);
     return { hy, ny: hd.ny, tip };
   }
 
   /** Apuntando con cerbatana: francotirador. */
   function aim(p, b, o) {
-    const { k, fur } = b, a = o.art, L = o.level, st = o.state;
+    const { k, fur } = b, a = o.art, L = o.level, st = o.state, cheer = st === 'cheer';
     const by = R(-7 * k) + o.dip;
     const capeOn = a.cape && L >= 2;
     tail(p, b, -5 * k, -3 * k, o.sway, { dir: -1 });
@@ -544,11 +571,19 @@
     for (const s of [-1, 1]) p.ellipse(s * 3 * k, -1.4, 2.3 * k, 1.7, pawCol(b), { sep: true });
     const hy = R(-16.4 * k) + o.dip;
     if (capeOn) hood(p, b, 0, hy);
-    const hd = headFor(p, b, 0, hy, { blink: st === 'blink', squint: st === 'windup' || st === 'strike', puff: st === 'windup' });
+    const hd = headFor(p, b, 0, hy, { blink: st === 'blink', squint: st === 'windup' || st === 'strike', puff: st === 'windup', mouth: cheer ? 'open' : undefined });
     if (a.scarf && L >= 1) scarf(p, b, R(hy + 5.4 * k), scarfCol(a.scarf), -1); // después de la cabeza: si no, la tapa
     if (a.goggles && L >= lvl(a.goggles, 1)) goggles(p, b, 0, hy);
     const pipeY = hd.ny + 2, len = R((a.gear === 'pajita' ? 14 : 16) * k + (L >= 2 ? 3 : 0));
-    const tip = blowpipe(p, 1, pipeY, len, a.gear === 'pajita' ? 'pajita' : L >= 2 ? 'golden' : 'bambu', st === 'strike');
+    const kind = a.gear === 'pajita' ? 'pajita' : L >= 2 ? 'golden' : 'bambu';
+    if (cheer) { // la cerbatana en alto como un estandarte y el otro puño arriba
+      const fx = R(8.6 * k), fy = R(by - 7 * k);
+      const up = blowpipeUp(p, fx - 1, fy + 4, len, kind);
+      arm(p, b, 4.2 * k, by - 4 * k, fx, fy);
+      arm(p, b, -4.2 * k, by - 4 * k, -8 * k, hy - 3.6 * k);
+      return { hy, ny: hd.ny, tip: up, tailDir: -1, tailY: -6 * k };
+    }
+    const tip = blowpipe(p, 1, pipeY, len, kind, st === 'strike');
     arm(p, b, 4.2 * k, by - 4 * k, 7 * k, pipeY + 1.6, { bend: 1 });
     arm(p, b, -4.2 * k, by - 4 * k, 3.4 * k, pipeY + 1.8, { bend: -2 });
     if (st === 'strike') for (const [dx, dy] of [[1, -2], [2, 1], [4, -1]]) p.set(tip[0] + dx, tip[1] + dy, WHITE);
@@ -566,7 +601,7 @@
     chest(p, b, 0, by + 1.2 * k, 3.4 * k, 5 * k);
     if (!b.cat && L >= 2) { p.line(-4.6 * k, by - 4 * k, 4.6 * k, by + 3 * k, M.woodD.m); for (const t of [0.25, 0.5, 0.75]) p.ellipse(-4.6 * k + 9.2 * k * t, by - 4 * k + 7 * k * t, 1.3, 1.2, M.walnut); }
     const hy = R(by - 9.8 * k);
-    const hd = headFor(p, b, 0, hy, { blink: st === 'blink', mouth: st === 'strike' ? 'open' : 'none', angry: st === 'windup', noEars: a.helmet === 'pescador' });
+    const hd = headFor(p, b, 0, hy, { blink: st === 'blink', mouth: st === 'strike' || st === 'cheer' ? 'open' : 'none', angry: st === 'windup', noEars: a.helmet === 'pescador' });
     if (a.helmet === 'pescador') fishermanHat(p, b, 0, hy, L >= 2);
     if (a.helmet === 'nuez') walnutHelmet(p, b, 0, hy);
     if (!b.cat && L >= 1) goggles(p, b, 0, hy - 1);
@@ -576,6 +611,9 @@
       arm(p, b, sh[1][0], sh[1][1], hx2, hy2);
       arm(p, b, sh[0][0], sh[0][1], R(-3.4 * k), R(by - 1 * k));
       if (b.cat) sardine(p, hx2 + 1, hy2 - 3); else p.ellipse(hx2, hy2 - 3, 2.4, 2.2, M.walnut, { sep: true });
+    } else if (st === 'cheer') { // los dos puños arriba
+      arm(p, b, sh[1][0], sh[1][1], R(9.4 * k), R(by - 12.6 * k));
+      arm(p, b, sh[0][0], sh[0][1], R(-9.4 * k), R(by - 12.6 * k));
     } else if (st === 'strike') { // empuja la palanca
       arm(p, b, sh[1][0], sh[1][1], R(8.6 * k), R(by + 1 * k));
       arm(p, b, sh[0][0], sh[0][1], R(6.6 * k), R(by + 2 * k), { bend: 1 });
@@ -593,7 +631,8 @@
     const sp = SPR.SPECIES[def.look] || SPR.SPECIES.tabby;
     const art = def.art || {};
     const b = body(sp);
-    const pose = state === 'pounce' ? 'pounce' : art.pose;
+    // El festejo del cuerpo a cuerpo es su salto (ya tiene los brazos en alto); los demás tienen cuadro propio.
+    const pose = state === 'pounce' || (state === 'cheer' && art.pose === 'crouch') ? 'pounce' : art.pose;
     const fn = POSES[pose];
     if (!fn) return { px: SPR.sit(def.look, { blink: state === 'blink', attack: state === 'strike' }), tip: null };
     const p = new Px(76, 56).origin(34, 50);

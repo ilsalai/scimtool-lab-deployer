@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>Unidades: posturas, equipo y mejoras</h1>
-<p>Cada fila es una unidad. Columnas: nivel 1, 2 y 3 en reposo; luego anticipación, golpe y, en las de cuerpo a cuerpo, el salto. Añade <code>?z=6</code> para cambiar el aumento.</p>
+<p>Cada fila es una unidad. Columnas: nivel 1, 2 y 3 en reposo; luego anticipación, golpe, en las de cuerpo a cuerpo el salto, el parpadeo y el festejo de la victoria (niveles 1 y 3). Añade <code>?z=6</code> para cambiar el aumento.</p>
 <div id="out"></div>
 <script src="../js/util.js"></script>
 <script src="../js/registry.js"></script>
@@ -53,6 +53,8 @@
     show(r, def, 0, 'strike', 'golpe');
     if (def.attack === 'melee') show(r, def, 2, 'pounce', 'salto');
     show(r, def, 0, 'blink', 'parpadeo');
+    show(r, def, 0, 'cheer', 'festejo');
+    show(r, def, 2, 'cheer', 'festejo n3');
   }
 </script>
 </body>

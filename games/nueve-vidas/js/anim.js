@@ -109,10 +109,9 @@
     } else if (tw.engaged) state = 'windup';
 
     if (r.game.state === 'victory' && state !== 'pounce') {
-      // Ganaron: brincan. Solo los de cuerpo a cuerpo abren las garras: el cuadro de salto es suyo, y a
-      // los demás les quitaría el sombrero, el arma y los adornos a cada brinco.
+      // Ganaron: brincan con los brazos en alto, cada una con su equipo (js/poses.js → 'cheer').
       const hop = Math.abs(Math.sin(t * 7 + tw.seed * 3));
-      state = def.attack === 'melee' && hop > 0.25 ? 'pounce' : 'idle';
+      state = hop > 0.25 ? 'cheer' : 'idle';
       dy -= hop * 5;
       sx *= 1 - 0.05 * hop; sy *= 1 + 0.07 * hop; // se estiran al subir
     }
@@ -181,7 +180,7 @@
 
   /** Lo que sale del arma en el momento del disparo: ondas, soplido, chasquido, polvo. */
   function launch(r, ctx, tw, st, ux, uy) {
-    if (tw.anim <= 0.4 || st.state === 'pounce') return;
+    if (tw.anim <= 0.4 || st.state === 'pounce' || st.state === 'cheer') return;
     const gear = (tw.def.art || {}).gear, p = 1 - (tw.anim - 0.4) / 0.6; // 0 → 1
     const tip = st.unit.tip;
     r.artT(ctx);
