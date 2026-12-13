@@ -97,6 +97,16 @@
       water: ['#2a5f96', '#3a7dbb', '#57a0dc', '#b4e2f8'],
       mood: { ambient: [150, 124, 100], sun: [255, 214, 150, 0.4], shadow: { c: -0.6, d: -0.34, a: 0.34 }, shafts: { rgb: '255,224,160', a: 0.2, n: 4 }, particles: 'chaff', haze: '255,210,150', vignette: 0.5, unitGlow: true, lamps: true },
     },
+    /* Invierno: nieve, sendero pisado y agua congelada ("frozen"). "snowy" cubre de nieve el escenario. */
+    invierno: {
+      ground: 'snow', floor: 'snowpath', wob: 2.2, tree: 'nevado', block: 'tree', pole: 'lamp', frozen: true, snowy: true,
+      scenery: [['tree', 7], ['bush', 2], ['rubble', 2], ['car', 1]],
+      grass: ['#9fb3c9', '#c9d7e5', '#dfe8f1', '#f4f8fc'],
+      path: ['#5f6b7c', '#7f8b9c', '#96a1b0', '#aab4c2'], wall: '#6f7d92', slush: '#8f8170',
+      concrete: ['#8a939c', '#a3abb3', '#bac1c8', '#d2d8de'],
+      water: ['#7fa9c9', '#a7c8e0', '#c5dded', '#eef6fc'],
+      mood: { ambient: [214, 222, 242], sun: [225, 238, 255, 0.36], shadow: { c: -0.7, d: -0.32, a: 0.28 }, shafts: { rgb: '230,240,255', a: 0.08, n: 3 }, particles: 'snow', haze: '225,235,250', vignette: 0.38 },
+    },
   };
 
   const PATH_CH = new Set(['#', 'S', 'E']);
@@ -159,7 +169,7 @@
       const t = T[Y * w + X], x = X - m.l + BIG, y = Y - m.t + BIG;
       let c;
       if (t === P) c = floorAt(x, y, path, seed, th);
-      else if (t === W) c = waterAt(x, y, water, seed);
+      else if (t === W) c = th.frozen ? iceAt(x, y, water, seed) : waterAt(x, y, water, seed);
       else if (t === C) c = concreteAt(x, y, conc, grass, seed, th);
       else c = groundAt(x, y, grass, seed, th, conc);
       d[Y * w + X] = c;
@@ -180,13 +190,14 @@
           else if (left === 1) d[i] = tone(wall, -0.15); else if (left === 2) d[i] = tone(d[i], -0.25);
           if (!low(at(X, Y + 1)) || !low(at(X + 1, Y))) d[i] = tone(wall, 0.15);
         } else {
-          const depth = t === W ? 4 : 2;
+          const depth = t === W && !th.frozen ? 4 : 2;
           if (up && up <= depth) d[i] = up === 1 ? wallD : wall;
           else if (up && up <= depth + 2) d[i] = tone(d[i], -0.3);
           else if (left === 1) d[i] = tone(d[i], -0.36);
           else if (left === 2) d[i] = tone(d[i], -0.2);
           else if (left === 3) d[i] = tone(d[i], -0.1);
-          if (t === W && (up === depth + 1 || (!low(at(X, Y + 1)) && hash2(X, Y, seed) < 0.7))) d[i] = water[3]; // espuma en la orilla
+          if (t === W && !th.frozen && (up === depth + 1 || (!low(at(X, Y + 1)) && hash2(X, Y, seed) < 0.7))) d[i] = water[3]; // espuma en la orilla
+          if (t === W && th.frozen && (up === depth + 1 || !low(at(X, Y + 1)))) d[i] = grass[3]; // nieve acumulada en la orilla del hielo
         }
       } else {
         // suelo alto: canto iluminado donde mira hacia la luz, oscuro donde cae al camino
@@ -251,6 +262,17 @@
       return c;
     },
     /** Tejas en escama: cada teja tiene el borde inferior curvo y monta sobre la de abajo. */
+    /** Nieve: ventisqueros alargados, destellos y algún tallo seco que asoma. */
+    snow(x, y, g, s) {
+      const n = vnoise(x, y / 1.5, 21, s) * 0.7 + vnoise(x, y, 6, s + 1) * 0.3;
+      let c = n < 0.3 ? g[1] : n < 0.66 ? g[2] : g[3];
+      const hsh = hash2(x, y, s + 5);
+      if (hsh < 0.004) c = 0xffffffff;                          // destello
+      else if (hash2(x, y + 1, s + 5) < 0.004) c = g[1];         // su sombra
+      // tallos secos, solo en algunos manchones
+      if (vnoise(x, y, 23, s + 7) > 0.68 && hash2(x >> 1, y >> 3, s + 6) < 0.02 && (y & 7) > 4) c = hex('#8a7a5a');
+      return c;
+    },
     roof(x, y, g, s) {
       const band = (Math.floor(y / 9)) & 1;
       const tx0 = (x + band * 7) % 14;
@@ -283,12 +305,39 @@
     return v;
   }
 
+  /** Hielo: azul pálido con vetas blancas en diagonal; las grietas se dibujan en los detalles. */
+  function iceAt(x, y, wtr, s) {
+    const n = vnoise(x, y, 16, s + 31);
+    let c = n < 0.42 ? wtr[1] : n < 0.8 ? wtr[2] : wtr[1];
+    const streak = (x + y * 0.55 + vnoise(x, y, 9, s + 32) * 10) % 29;
+    if (streak < 1.1) c = wtr[3];
+    else if (streak < 2.2) c = wtr[2];
+    if (hash2(x, y, s + 33) > 0.994) c = wtr[3];
+    return c;
+  }
+
   function waterAt(x, y, wtr, s) {
     const n = vnoise(x, y / 1.6, 9, s + 30);
     return n < 0.4 ? wtr[0] : n < 0.8 ? wtr[1] : wtr[2];
   }
 
   const FLOOR = {
+    /** Nieve pisada con huellas de pata sueltas. */
+    snowpath(x, y, p, s, th) {
+      const n = vnoise(x, y, 12, s + 52) * 0.6 + vnoise(x, y, 4, s + 53) * 0.4;
+      let c = n < 0.32 ? p[1] : n < 0.76 ? p[2] : p[3];
+      // barro de nieve derretida en los tramos más pisados
+      if (th && th.slush && vnoise(x, y, 9, s + 57) > 0.7) c = mix(c, hex(th.slush), 0.45);
+      const cx = Math.floor(x / 11), cy = Math.floor(y / 11);
+      if (hash2(cx, cy, s + 54) < 0.32) {
+        const ox = cx * 11 + 3 + Math.floor(hash2(cy, cx, s + 55) * 4), oy = cy * 11 + 4 + Math.floor(hash2(cx, cy, s + 56) * 3);
+        const lx = x - ox, ly = y - oy;
+        if ((ly === 1 || ly === 2) && (lx === 0 || lx === 1)) c = p[0];                       // almohadilla
+        else if (ly === -1 && (lx === -1 || lx === 2)) c = p[0];                              // dedos de los lados
+        else if (ly === -2 && (lx === 0 || lx === 1)) c = p[0];                               // dedos del medio
+      }
+      return c;
+    },
     dirt(x, y, p, s) {
       const n = vnoise(x, y, 12, s + 40) * 0.62 + vnoise(x, y, 5, s + 41) * 0.38;
       let c = n < 0.3 ? p[1] : n < 0.74 ? p[2] : p[3];
@@ -399,6 +448,24 @@
         const r = rnd(n++);
         if (r < 0.55) x += dx; else if (r < 0.8) y += 1; else { x += dx; y += 1; }
         if (rnd(n++) < 0.08) dx = -dx;
+      }
+    }
+    // Grietas en el hielo.
+    if (th.frozen) {
+      const iceCracks = Math.floor(w * h / 6000);
+      for (let i = 0; i < iceCracks; i++) {
+        let x = Math.floor(rnd(n++) * w), y = Math.floor(rnd(n++) * h);
+        if (at(x, y) !== W) continue;
+        const len = 8 + Math.floor(rnd(n++) * 18);
+        let dx = rnd(n++) < 0.5 ? 1 : -1, dy = rnd(n++) < 0.5 ? 1 : -1;
+        for (let k = 0; k < len; k++) {
+          if (at(x, y) !== W) break;
+          px.set(x, y, pal.water[0]);
+          if (rnd(n++) < 0.5) px.set(x + 1, y, pal.water[3]);
+          const r = rnd(n++);
+          if (r < 0.45) x += dx; else if (r < 0.8) y += dy; else { x += dx; y += dy; }
+          if (rnd(n++) < 0.1) dx = -dx;
+        }
       }
     }
     // Charcos en los temas húmedos.

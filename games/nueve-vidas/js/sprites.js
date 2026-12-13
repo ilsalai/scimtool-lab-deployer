@@ -33,6 +33,12 @@
     hamster:   { kind: 'rodent', fur: '#ebb372', fur2: '#c08543', belly: '#fff3e0', eye: '#1c1c22', ear: 'round', earSize: 0.85, tail: 'none', size: 0.96, cheeks: true, label: 'hámster' },
     jerboa:    { kind: 'rodent', fur: '#dcb978', fur2: '#a3844a', belly: '#fff7e4', eye: '#1c1c22', ear: 'tall', tail: 'tuft', size: 0.9, label: 'jerbo' },
     chipmunk:  { kind: 'rodent', fur: '#c98a4a', fur2: '#4a2f1c', belly: '#f8ead2', eye: '#1c1c22', ear: 'round', earSize: 0.8, tail: 'bushy', size: 0.9, stripes: true, teeth: true, label: 'ardilla listada' },
+    /* perros: los Fieles. Más grandes que todos, sentados derechos y todavía con collar. */
+    mastin:    { kind: 'dog', fur: '#b98a52', fur2: '#4a3424', belly: '#e8cfa4', eye: '#2a1a12', ear: 'drop', tail: 'long', pattern: 'mask', size: 1.55, collar: '#b8323a', label: 'mastín' },
+    pastor:    { kind: 'dog', fur: '#b4763a', fur2: '#2b2522', belly: '#d9a868', eye: '#2a1a12', ear: 'prick', tail: 'long', pattern: 'saddle', size: 1.5, collar: '#3a6fb0', label: 'perro pastor' },
+    galgo:     { kind: 'dog', fur: '#a3a8b0', fur2: '#6f747c', belly: '#dfe2e7', eye: '#2a1a12', ear: 'rose', tail: 'long', pattern: 'plain', size: 1.42, slim: true, collar: '#2f8f5a', label: 'galgo' },
+    lobero:    { kind: 'dog', fur: '#8c939c', fur2: '#3c4048', belly: '#eef0f2', eye: '#6fb6ff', ear: 'prick', tail: 'curl', pattern: 'brows', size: 1.5, collar: '#c9a23a', label: 'perro lobero' },
+    guardiana: { kind: 'dog', fur: '#c8b59a', fur2: '#7d6a52', belly: '#efe6d6', eye: '#2a1a12', ear: 'drop', tail: 'long', pattern: 'old', size: 1.62, collar: '#8b1e2d', label: 'la Guardiana' },
   };
   // Los ladrones tienen una variante "con botín": el mismo animal con un saco a cuestas.
   SPECIES.bandit_loot = { ...SPECIES.bandit, sack: true };
@@ -56,7 +62,7 @@
   /** f: { sway: -1|0|1, blink, attack, mouth } */
   function sit(look, f = {}) {
     const sp = SPECIES[look] || SPECIES.tabby;
-    return sp.kind === 'cat' ? sitCat(sp, f) : sitRodent(sp, f);
+    return sp.kind === 'cat' ? sitCat(sp, f) : sp.kind === 'dog' ? sitDog(sp, f) : sitRodent(sp, f);
   }
 
   function eyes(p, cx, y, gap, sp, blink, cat) {
@@ -268,7 +274,7 @@
   /** frame: 0..3 (ciclo de pasos). Mira hacia la derecha; el renderizador lo voltea. */
   function walk(look, frame = 0) {
     const sp = SPECIES[look] || SPECIES.mouse;
-    return sp.kind === 'cat' ? walkCat(sp, frame) : walkRodent(sp, frame);
+    return sp.kind === 'cat' ? walkCat(sp, frame) : sp.kind === 'dog' ? walkDog(sp, frame) : walkRodent(sp, frame);
   }
 
   // Desplazamiento de cada pata por cuadro: [delantera cercana, trasera cercana, delantera lejana, trasera lejana]
@@ -423,6 +429,162 @@
     return p;
   }
 
+
+  /* ------------------------------------------------------------- perros */
+  const COLLAR_TAG = hex('#f1c74c');
+
+  /** Perro sentado de frente: patas delanteras rectas, hocico, collar. */
+  function sitDog(sp, f) {
+    const k = sp.size || 1.5, R = Math.round, slim = sp.slim ? 0.82 : 1;
+    const p = new Px(88, 100).origin(44, 90);
+    const fur = ramp(hex(sp.fur)), dark = ramp(hex(sp.fur2)), belly = ramp(hex(sp.belly));
+    const sway = f.sway || 0;
+    const by = -9 * k, hy = R(-19.5 * k) + (f.attack ? 1 : 0);
+    // cola
+    if (sp.tail === 'curl') {
+      p.curve(5 * k, -4 * k, 10.5 * k, -5 * k, 9.5 * k + sway, -12 * k, 1.7 * k, 1.5 * k, fur);
+      p.curve(9.5 * k + sway, -12 * k, 7 * k + sway, -15 * k, 5.6 * k, -11.5 * k, 1.5 * k, 1.2 * k, fur);
+      p.ellipse(9.4 * k + sway, -12.5 * k, 1.1 * k, 1.4 * k, belly.m, { over: true });
+    } else if (sp.tail === 'long') {
+      p.curve(5 * k, -2.5 * k, 10.5 * k + sway, -0.5 * k, 12.5 * k + sway * 2, -6.5 * k, 1.4 * k, 1.0 * k, sp.pattern === 'saddle' ? dark : fur);
+    }
+    // ancas
+    p.ellipse(-5.4 * k * slim, -4 * k, 3.4 * k, 4 * k, fur); p.ellipse(5.4 * k * slim, -4 * k, 3.4 * k, 4 * k, fur);
+    // torso y pecho
+    p.ellipse(0, by, 6.2 * k * slim, 8.4 * k, fur);
+    if (sp.pattern === 'saddle') p.ellipse(0, by - 4.5 * k, 6.6 * k * slim, 4.4 * k, dark, { over: true });
+    p.ellipse(0, by + 1.5 * k, 3.4 * k * slim, 6 * k, belly, { hi: 0.7 });
+    // patas delanteras, rectas
+    const legW = Math.max(2, R(2.1 * k * slim)), legTop = R(by + 1 * k);
+    const legCol = sp.pattern === 'saddle' || sp.pattern === 'brows' ? belly : fur;
+    for (const s of [-1, 1]) {
+      const lx = s < 0 ? R(-1.1 * k) - legW : R(1.1 * k);
+      p.rect(lx, legTop, legW, -1 - legTop, legCol.m);
+      p.rect(lx + (s < 0 ? 0 : legW - 1), legTop, 1, -1 - legTop, s < 0 ? legCol.l1 : legCol.d1);
+      p.ellipse(lx + legW / 2, -1.1, legW * 0.72 + 0.6, 1.4, legCol, { sep: true });
+    }
+    // orejas paradas: detrás de la cabeza
+    if (sp.ear === 'prick') {
+      for (const s of [-1, 1]) {
+        p.poly([[s * 5 * k, hy - 1.5 * k], [s * 4.3 * k, hy - 10.6 * k], [s * 1.1 * k, hy - 4.2 * k]], sp.pattern === 'brows' || sp.pattern === 'saddle' ? dark.m : fur.m);
+        p.poly([[s * 4.3 * k, hy - 3.6 * k], [s * 3.9 * k, hy - 8.4 * k], [s * 2.2 * k, hy - 4.4 * k]], hex('#c9998a'));
+      }
+    }
+    // cabeza
+    p.ellipse(0, hy, 6 * k * slim, 5.4 * k, fur, { sep: true });
+    if (sp.pattern === 'saddle') p.ellipse(0, hy - 2.8 * k, 5 * k * slim, 2.6 * k, dark, { over: true });
+    if (sp.pattern === 'brows') {
+      p.ellipse(0, hy - 2.6 * k, 5.4 * k * slim, 3 * k, dark, { over: true });
+      p.ellipse(0, hy + 1.6 * k, 4.8 * k * slim, 3.4 * k, belly, { over: true, hi: 0.8 });
+      p.line(0, hy - 5 * k, 0, hy - 1.5 * k, belly.m, true); p.line(-1, hy - 5 * k, -1, hy - 1.5 * k, belly.m, true);
+    }
+    if (sp.pattern === 'old') { p.ellipse(0, hy - 0.8 * k, 4.6 * k * slim, 1.6 * k, belly.l1, { over: true }); }
+    // hocico
+    const mz = sp.pattern === 'mask' || sp.pattern === 'saddle' ? dark : sp.pattern === 'old' ? ramp(hex('#e6e1d8')) : belly;
+    p.ellipse(0, hy + 2.9 * k, 3.3 * k * slim, 2.5 * k, mz, { sep: true, hi: 0.6 });
+    // ojos
+    const iris = hex(sp.eye);
+    const ey = R(hy - 1.3 * k), ex = Math.max(2, R(2.5 * k * slim));
+    for (const s of [-1, 1]) {
+      const x0 = s < 0 ? -ex - 1 : ex - 1;
+      if (f.blink) { p.set(x0, ey + 1, DARK); p.set(x0 + 1, ey + 1, DARK); continue; }
+      p.set(x0, ey, iris); p.set(x0 + 1, ey, iris); p.set(x0, ey + 1, DARK); p.set(x0 + 1, ey + 1, DARK);
+      p.set(s < 0 ? x0 : x0, ey, WHITE);
+      if (sp.pattern === 'saddle' || sp.pattern === 'mask') { p.set(x0, ey - 2, tone(hex(sp.fur), 0.3)); p.set(x0 + 1, ey - 2, tone(hex(sp.fur), 0.3)); }
+    }
+    // nariz y boca
+    const ny = R(hy + 1.5 * k);
+    p.rect(-2, ny, 4, 2, DARK); p.set(-1, ny, hex('#5a5560'));
+    p.set(-1, ny + 2, DARK); p.set(0, ny + 2, DARK);
+    p.set(-2, ny + 3, tone(mz.m, -0.45)); p.set(1, ny + 3, tone(mz.m, -0.45));
+    if (f.mouth) { p.rect(-1, ny + 3, 2, 2, hex('#e57a8a')); p.set(-1, ny + 5, hex('#c95a6c')); p.set(0, ny + 5, hex('#c95a6c')); }
+    // orejas caídas o plegadas: delante, a los lados
+    if (sp.ear === 'drop') {
+      for (const s of [-1, 1]) p.ellipse(s * 5.6 * k * slim, hy + 0.6 * k, 2.1 * k, 4.4 * k, sp.pattern === 'old' ? fur : dark, { sep: true });
+    } else if (sp.ear === 'rose') {
+      for (const s of [-1, 1]) p.poly([[s * 3.6 * k, hy - 3.8 * k], [s * 7 * k, hy - 5.6 * k], [s * 5.8 * k, hy - 2 * k]], dark.m);
+    }
+    // collar con su chapita
+    const cy = R(hy + 5.3 * k), cw = R(4.4 * k * slim);
+    const col = ramp(hex(sp.collar || '#b8323a'));
+    p.rect(-cw, cy, cw * 2, 2, col.m); p.rect(-cw, cy, cw * 2, 1, col.l1);
+    p.rect(-1, cy + 2, 2, 2, COLLAR_TAG); p.set(-1, cy + 2, tone(COLLAR_TAG, 0.4));
+    p.outline();
+    return p;
+  }
+
+  /** Perro caminando de perfil, mirando a la derecha. */
+  function walkDog(sp, fr) {
+    const k = sp.size || 1.5, R = Math.round, slim = sp.slim ? 0.8 : 1;
+    const p = new Px(120, 96).origin(60, 84);
+    const fur = ramp(hex(sp.fur)), dark = ramp(hex(sp.fur2)), belly = ramp(hex(sp.belly));
+    const g = GAIT[fr], bob = fr % 2 ? 1 : 0, wag = fr < 2 ? -1 : 1;
+    const legH = 7 * k, bl = 9 * k, bh = 4.4 * k * slim;
+    const by = -legH - bh * 0.5 + bob;
+    const hx = bl + 2.4 * k, hy = by - 5 * k;
+    const lw = Math.max(2, R(1.8 * k * slim));
+    // patas lejanas
+    p.rect(R(5.6 * k + g[2]), R(by), lw, R(-by), fur.d2);
+    p.rect(R(-6.6 * k + g[3]), R(by), lw, R(-by), fur.d2);
+    // cola
+    if (sp.tail === 'curl') {
+      p.curve(-bl + 1, by - 2 * k, -bl - 3 * k, by - 6.5 * k, -bl + 1.5 * k, by - 8 * k, 1.6 * k, 1.3 * k, fur);
+    } else {
+      p.curve(-bl + 1, by - 1 * k, -bl - 5 * k, by + wag, -bl - 7.5 * k, by + 3.5 * k - wag, 1.3 * k, 0.9 * k, sp.pattern === 'saddle' ? dark : fur);
+    }
+    // cuerpo
+    p.ellipse(0, by, bl, bh, fur);
+    if (sp.pattern === 'saddle') p.ellipse(-1 * k, by - bh * 0.4, bl * 0.86, bh * 0.6, dark, { over: true });
+    if (sp.pattern === 'brows') p.ellipse(-1 * k, by - bh * 0.5, bl * 0.9, bh * 0.5, dark, { over: true });
+    p.ellipse(2 * k, by + bh * 0.62, bl * 0.62, bh * 0.38, belly.m, { over: true });
+    // cuello
+    p.poly([[bl * 0.45, by - bh * 0.7], [hx - 2.2 * k, hy - 2.6 * k], [hx + 0.5 * k, hy + 3.4 * k], [bl * 0.85, by + bh * 0.4]], sp.pattern === 'brows' ? dark.m : fur.m);
+    // patas cercanas
+    const legCol = sp.pattern === 'saddle' || sp.pattern === 'brows' ? belly : fur;
+    p.rect(R(6.2 * k + g[0]), R(by + 1), lw + 1, R(-by - 1), legCol.m); p.rect(R(6.2 * k + g[0]), -2, lw + 2, 2, legCol.l1);
+    p.rect(R(-5.6 * k + g[1]), R(by + 1), lw + 1, R(-by - 1), legCol.m); p.rect(R(-5.6 * k + g[1]), -2, lw + 2, 2, legCol.l1);
+    // oreja parada (detrás)
+    if (sp.ear === 'prick') p.poly([[hx - 2.8 * k, hy - 2.4 * k], [hx - 1.8 * k, hy - 9.2 * k], [hx + 0.6 * k, hy - 3.4 * k]], sp.pattern === 'saddle' || sp.pattern === 'brows' ? dark.m : fur.d1);
+    // cabeza y hocico
+    p.ellipse(hx, hy, 4.4 * k, 3.9 * k, fur, { sep: true });
+    if (sp.pattern === 'saddle' || sp.pattern === 'brows') p.ellipse(hx - 0.6 * k, hy - 1.8 * k, 3.8 * k, 2.2 * k, dark, { over: true });
+    const mz = sp.pattern === 'mask' || sp.pattern === 'saddle' ? dark : sp.pattern === 'old' ? ramp(hex('#e6e1d8')) : belly;
+    const ml = sp.slim ? 1.3 : 1;
+    p.ellipse(hx + 4.2 * k * ml, hy + 1.4 * k, 3.2 * k * ml, 1.9 * k, mz, { sep: true });
+    const tip = R(hx + 7.2 * k * ml);
+    p.rect(tip - 2, R(hy + 0.2 * k), 2, 2, DARK);
+    p.set(tip - 4, R(hy + 2.6 * k), tone(mz.m, -0.45)); p.set(tip - 5, R(hy + 2.6 * k), tone(mz.m, -0.45));
+    // ojo
+    const ex = R(hx + 1.2 * k), ey = R(hy - 1 * k);
+    p.set(ex, ey, hex(sp.eye)); p.set(ex + 1, ey, DARK); p.set(ex, ey + 1, DARK); p.set(ex + 1, ey + 1, DARK);
+    // oreja caída o plegada (delante)
+    if (sp.ear === 'drop') p.ellipse(hx - 1.8 * k, hy + 0.6 * k, 1.8 * k, 3.6 * k, sp.pattern === 'old' ? fur : dark, { sep: true });
+    else if (sp.ear === 'rose') p.poly([[hx - 2.6 * k, hy - 2.6 * k], [hx - 4.8 * k, hy - 3.6 * k], [hx - 3.4 * k, hy - 0.8 * k]], dark.m);
+    // collar
+    const col = ramp(hex(sp.collar || '#b8323a'));
+    const cx = R(hx - 2.4 * k);
+    p.line(cx, R(hy + 1.6 * k), cx + 2, R(hy + 4.4 * k), col.m); p.line(cx + 1, R(hy + 1.6 * k), cx + 3, R(hy + 4.4 * k), col.l1);
+    p.set(cx + 2, R(hy + 5 * k), COLLAR_TAG);
+    p.outline();
+    return p;
+  }
+
+  /* -------------------------------------------------------------- fuego */
+  /** Llama de pixel art en tres cuadros: (cx, base) es el pie de la llama, w su ancho. */
+  function flames(p, cx, base, w, fr) {
+    const shapes = [
+      [[-1, 0], [-0.9, -0.45], [-0.5, -0.9], [-0.15, -1.25], [0.15, -0.95], [0.35, -1.45], [0.7, -0.7], [1, 0]],
+      [[-1, 0], [-0.7, -0.6], [-0.35, -1.4], [0, -0.9], [0.3, -1.2], [0.75, -0.55], [1, 0]],
+      [[-1, 0], [-0.85, -0.75], [-0.45, -1.1], [-0.1, -1.55], [0.25, -0.9], [0.6, -1.05], [1, 0]],
+    ][((fr % 3) + 3) % 3];
+    const h = w * 2.1;
+    const ring = (scale, color) => p.poly(shapes.map(([x, y]) => [cx + x * w * scale, base + y * h * scale]), color);
+    ring(1, hex('#e8642a')); ring(0.72, hex('#f8a43a')); ring(0.45, hex('#ffd66a')); ring(0.22, hex('#fff4c8'));
+    // chispas
+    const sx = [[-0.6, -1.7], [0.5, -1.9], [0.1, -2.2]][((fr % 3) + 3) % 3];
+    p.set(Math.round(cx + sx[0] * w), Math.round(base + sx[1] * h * 0.62), hex('#ffd66a'));
+  }
+
   /* ------------------------------------------------- asientos de unidad */
   /** Devuelve { px, seatX, seatY }: el lienzo y dónde se apoyan las patas de la unidad (relativo a su origen). */
   function base(kind, fr = 0) {
@@ -463,6 +625,26 @@
         p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#6d7a52')));
         seatX = -7; seatY = -3; break;
       }
+      case 'brasero': {
+        // un tacho de lata de los Bípedos, agujereado, con fuego adentro; el gato se sienta al lado
+        const tin = ramp(hex('#8d969e')), ember = hex('#ff8a3a');
+        p.rect(5, -15, 14, 15, tin.m); p.rect(5, -15, 4, 15, tin.l1); p.rect(16, -15, 3, 15, tin.d1);
+        p.rect(4, -16, 16, 2, tin.l2); p.rect(5, -1, 14, 1, tin.d2);
+        for (const [x, y] of [[8, -10], [12, -12], [15, -8], [10, -5], [14, -4]]) { p.rect(x, y, 2, 2, ember); p.set(x, y, hex('#ffd27a')); }
+        flames(p, 12, -16, 6, fr);
+        p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#6d7a52')));
+        seatX = -7; seatY = -3; break;
+      }
+      case 'fogata': {
+        // ronda de piedras con ramitas y brasas; el roedor se sienta al lado
+        const st2 = ramp(hex('#8b9299')), twig = hex('#6b4a2e');
+        for (const [x, y] of [[5, -2], [9, -1], [14, -1], [18, -2], [7, -5], [17, -5]]) p.ellipse(x, y, 2.6, 1.8, st2, { sep: true });
+        p.line(8, -3, 16, -7, twig); p.line(8, -7, 16, -3, twig); p.line(12, -2, 12, -8, twig);
+        p.rect(9, -5, 6, 2, hex('#ff7a2a')); p.set(11, -5, hex('#ffd27a')); p.set(13, -4, hex('#ffd27a'));
+        flames(p, 12, -6, 5, fr);
+        p.ellipse(-7, -1.5, 8, 2.6, ramp(hex('#7d6a4a')));
+        seatX = -7; seatY = -3; break;
+      }
       default:
         p.ellipse(0, -2, 10, 3.4, woodD); seatY = -4;
     }
@@ -488,6 +670,8 @@
   /* ------------------------------------------------ objetos del escenario */
   /** Árbol. `tint`: 'verde' | 'oliva' | 'dorado' | 'interior'. */
   function tree(seed, tint = 'verde') {
+    if (tint === 'nevado') return snowy(pine(seed, '#2f6a4a', true), seed);
+    if (tint === 'pino') return pine(seed);
     const p = new Px(64, 80).origin(32, 70);
     const rnd = (i) => hash2(seed, i, 7);
     const greens = { verde: '#3f8f45', oliva: '#6f8a3c', dorado: '#8f9a3a', interior: '#3f7f5a', noche: '#2f6a58' }[tint] || '#3f8f45';
@@ -713,6 +897,53 @@
     return p;
   }
 
+  /** Pino: copas en capas que se angostan hacia arriba. */
+  function pine(seed, tint = '#2f6a4a', snow = false) {
+    const p = new Px(64, 88).origin(32, 78);
+    const rnd = (i) => hash2(seed, i, 37);
+    const leaf = ramp(hex(tint)), bark = ramp(hex('#5d4028'));
+    const s = 0.9 + rnd(1) * 0.25;
+    p.rect(-2, -10, 4, 11, bark.m); p.rect(-2, -10, 1, 11, bark.l1);
+    const layers = [[0, 15, 9], [-9, 12.5, 9], [-17, 10, 8.5], [-25, 7.5, 8], [-32, 4.5, 7]];
+    for (const [y, hw, hh] of layers) {
+      const yb = (y - 6) * s, w2 = hw * s, top = yb - hh * s * 1.25;
+      p.poly([[-w2, yb], [0, top], [w2, yb]], leaf.m);
+      p.poly([[-w2, yb], [0, top], [-w2 * 0.15, yb]], leaf.l1);
+      p.poly([[w2 * 0.35, yb], [0, top + 2], [w2, yb]], leaf.d1);
+      for (let x = Math.round(-w2) + 1; x < w2; x += 3) p.over(x, yb - 1, leaf.d2);
+      if (snow) {
+        // nieve sobre la ladera iluminada de cada capa y un poco del otro lado
+        const SN = hex('#f4f8fc'), SN2 = hex('#d6e2ee');
+        for (let q = 0; q <= 1; q += 0.04) {
+          const xl = -w2 * q, xr = w2 * q, yy = top + (yb - top) * q;
+          if (q < 0.8) { p.over(xl, yy, SN); p.over(xl, yy + 1, q < 0.5 ? SN : SN2); }
+          if (q < 0.35) p.over(xr, yy, SN2);
+        }
+        if (rnd(Math.round(y)) < 0.6) p.over(-w2 * 0.45, yb - 1, SN);
+      }
+    }
+    p.outline(0.66);
+    return p;
+  }
+
+  /** Cubre de nieve lo que mira hacia arriba: copas, techos, cajas, piedras. Devuelve una copia. */
+  function snowy(src, seed = 0) {
+    const w = src.w, h = src.h, d = src.d;
+    const p = new Px(w, h); p.d.set(d); p.ox = src.ox; p.oy = src.oy;
+    const SNOW = hex('#f4f8fc'), SNOW2 = hex('#dce7f1'), EDGE = hex('#a9bccf');
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!d[i] || d[i - w]) continue;                       // borde de arriba: opaco con vacío encima
+      const lft = d[i - 1] && !d[i - 1 - w], rgt = d[i + 1] && !d[i + 1 - w];
+      if (!lft && !rgt) continue;                            // los palitos sueltos no juntan nieve
+      p.d[i - w] = EDGE;
+      p.d[i] = SNOW;
+      if (d[i + w]) p.d[i + w] = hash2(x, y, seed) < 0.55 ? SNOW : SNOW2;
+      if (d[i + 2 * w] && hash2(x, y, seed + 1) < 0.25) p.d[i + 2 * w] = SNOW2;
+    }
+    return p;
+  }
+
   /** Montículo de tierra de un enemigo que excava. */
   function mound(fr) {
     const p = new Px(40, 32).origin(20, 26);
@@ -731,7 +962,7 @@
   /** Devuelve el sprite (canvas + origen) pedido, generándolo la primera vez. */
   function get(key, make) {
     let s = cache.get(key);
-    if (!s) { const made = make(); s = wrap(made.px || made); Object.assign(s, made.px ? made : {}); s.px = made.px || made; cache.set(key, s); }
+    if (!s) { const made = make(); s = wrap(made.px || made); Object.assign(s, made.px ? made : {}); s.px = made.px || made; s.key = key; cache.set(key, s); }
     return s;
   }
   /** Silueta de un color del sprite (se usa para sombras, daño y tintes). */
@@ -741,7 +972,7 @@
   }
 
   const S = {
-    SPECIES, sit, walk, base, projectile, tree, bush, shelf, crate, sacks, rubble, car, lamp, antenna, pipe, chimney, spawn, exit, mound, get, mask,
+    SPECIES, sit, walk, base, projectile, tree, pine, snowy, bush, shelf, crate, sacks, rubble, car, lamp, antenna, pipe, chimney, spawn, exit, mound, get, mask,
     sitSprite: (look, f = {}) => get(`sit|${look}|${f.sway || 0}|${f.blink ? 1 : 0}|${f.attack ? 1 : 0}|${f.mouth ? 1 : 0}`, () => sit(look, f)),
     walkSprite: (look, fr) => get(`walk|${look}|${fr}`, () => walk(look, fr)),
     baseSprite: (kind, fr = 0) => get(`base|${kind}|${fr}`, () => base(kind, fr)),

@@ -52,7 +52,9 @@
       this.mood = this.theme.mood;
       this.seed = hashStr(game.level.id) % 100000;
       this.t = 0;
-      this.terrain = TD.terrain.paint(this.map, this.themeName, this.seed);
+      // Si el nivel tiene perros que miran, el margen de arriba crece para que quepan.
+      const watchers = Array.isArray(game.level.watchers) ? game.level.watchers : [];
+      this.terrain = TD.terrain.paint(this.map, this.themeName, this.seed, watchers.length ? { ...TD.terrain.MARGIN, t: 60 } : undefined);
       this.m = this.terrain.margin;
       this.ox = this.m.l; this.oy = this.m.t;           // dónde empieza el tablero dentro del canvas
       this.mw = this.map.cols * ART; this.mh = this.map.rows * ART;
@@ -62,6 +64,12 @@
       this.autoLevel = 0;              // 0 = todo; 1 = sin desenfoque; 2 = además menos resolución y sin rayos
       this.frameMs = 16; this.slowFrames = 0;
       this.items = [];
+      // Perros que miran desde el borde: aparecen a partir de su oleada y nunca interactúan.
+      this.watchers = watchers.map((w, i) => ({
+        look: w.look, wave: w.wave || 1, flip: !!w.flip,
+        x: Math.round((w.x != null ? w.x : (i + 0.5) / watchers.length) * this.map.cols * ART), y: -3,
+        seed: i * 7.31 + 1.7, shown: 0,
+      }));
       this.buildProps();
       this.initParticles();
       this.light = document.createElement('canvas');
@@ -117,6 +125,19 @@
     /* ---------------------------------------------------- escenario fijo */
     /** Sprite de escenario por nombre (árbol, góndola, tubería...). */
     sceneryProp(kind, sd, x, y) {
+      const p = this.sceneryPropRaw(kind, sd, x, y);
+      if (!p || !this.theme.snowy || kind === 'tree') return p;
+      // En invierno todo junta nieve encima: misma pieza, con su versión nevada en caché.
+      const src = p.spr;
+      p.spr = SPR.get(`${src.key || kind + '|' + sd}|nieve`, () => {
+        const made = { px: SPR.snowy(src.px, sd) };
+        for (const k of ['lightX', 'lightY', 'seatX', 'seatY']) if (src[k] != null) made[k] = src[k];
+        return made;
+      });
+      return p;
+    }
+
+    sceneryPropRaw(kind, sd, x, y) {
       const th = this.theme, lit = !!this.mood.lamps;
       switch (kind) {
         case 'tree': return { spr: SPR.get(`tree|${sd % 7}|${th.tree}`, () => SPR.tree(sd % 7, th.tree)), x, y };
@@ -186,7 +207,7 @@
         const t = T[Y * w + X];
         return t === TD.terrain.G || t === TD.terrain.C;
       };
-      const placed = [];
+      const placed = this.watchers.map((w) => ({ x: w.x, y: w.y - 12 })); // el lugar de los perros queda libre
       const far = (x, y, d) => placed.every((p) => Math.abs(p.x - x) > d || Math.abs(p.y - y) > d * 0.6);
       const tall = new Set(['tree', 'shelf', 'pipe', 'chimney', 'antenna', 'lamp']);
       let n = 0;
@@ -217,7 +238,7 @@
 
     initParticles() {
       const kind = this.mood.particles, list = [];
-      const n = { pollen: 46, dust: 54, chaff: 40, fireflies: 26, mist: 14, rain: 120 }[kind] || 0;
+      const n = { pollen: 46, dust: 54, chaff: 40, fireflies: 26, mist: 14, rain: 120, snow: 150 }[kind] || 0;
       for (let i = 0; i < n; i++) {
         list.push({
           x: hash2(i, 1, this.seed) * this.W, y: hash2(i, 2, this.seed) * this.H,
@@ -280,6 +301,11 @@
       const items = this.items;
       items.length = 0;
       for (const p of this.props) items.push(p.ground ? { y: -1e6, prop: p } : { y: p.y, prop: p });
+      for (const w of this.watchers) {
+        const due = g.currentWaveNumber >= w.wave || (g.finished && g.state === 'victory' && w.wave <= g.totalWaves);
+        w.shown = due ? Math.min(1, w.shown + dt / 1.6) : Math.max(0, w.shown - dt / 1.6);
+        if (w.shown > 0.01) items.push({ y: w.y, watcher: w });
+      }
       for (const tw of g.towers) items.push({ y: tw.y * S + 9, tower: tw });
       for (const e of g.enemies) items.push({ y: e.y * S + 5, enemy: e });
       items.sort((a, b) => a.y - b.y);
@@ -295,6 +321,7 @@
       // Sprites.
       for (const it of items) {
         if (it.prop) this.blit(ctx, it.prop.spr.cv, it.prop.spr, it.prop.x, it.prop.y, it.prop.flip);
+        else if (it.watcher) { const w = it.watcher, spr = this.watcherSprite(w, t); ctx.globalAlpha = w.shown; this.blit(ctx, spr.cv, spr, w.x, w.y, w.flip); ctx.globalAlpha = 1; }
         else if (it.tower) this.drawTower(ctx, it.tower, t, it.tower === sel);
         else this.drawEnemy(ctx, it.enemy, t);
       }
@@ -327,6 +354,7 @@
     }
 
     drawWater(ctx, t) {
+      if (this.theme.frozen) return; // el hielo no tiene olas
       const wtr = this.theme.water;
       this.artT(ctx);
       for (const { c, r } of this.map.water) {
@@ -352,9 +380,25 @@
     }
 
     /** Sombra con la silueta del sprite, inclinada según la luz del nivel. */
+    /** Un perro que mira: parpadea de vez en cuando y algunos jadean. */
+    watcherSprite(w, t) {
+      const blink = ((t * 0.5 + w.seed) % 4.3) < 0.15;
+      const pant = Math.floor(w.seed) % 2 === 0 && Math.floor(t * 2.4 + w.seed) % 2 === 0;
+      const sway = [0, 1, 0, -1][Math.floor(t * 0.8 + w.seed) % 4];
+      return SPR.sitSprite(w.look, { blink, mouth: pant && !blink, sway });
+    }
+
     drawShadow(ctx, it, sh) {
       const K = this.K, ox = this.ox, oy = this.oy;
       let spr, ax, ay, flip = false;
+      if (it.watcher) {
+        const w = it.watcher; spr = this.watcherSprite(w, this.t);
+        ctx.globalAlpha = sh.a * w.shown;
+        ctx.setTransform(w.flip ? -K : K, 0, K * sh.c, K * sh.d, (w.x + ox) * K, (w.y + oy) * K);
+        ctx.drawImage(SPR.mask(spr, 'shadow', SHADOW_COLOR), -spr.ox, -spr.oy);
+        ctx.globalAlpha = sh.a;
+        return;
+      }
       if (it.prop) {
         if (it.prop.ground) return;
         spr = it.prop.spr; ax = it.prop.x; ay = it.prop.y; flip = !!it.prop.flip;
@@ -593,6 +637,14 @@
           else if (e.echo) { ctx.globalAlpha = 0.3 + 0.1 * Math.sin(t * 3); ctx.drawImage(glow('170,210,255'), e.x * S - 20, e.y * S - 26, 40, 40); }
         }
       }
+      // en la oscuridad, los ojos de los perros que miran devuelven la luz
+      if (this.mood.unitGlow) for (const w of this.watchers) {
+        if (w.shown < 0.05 || ((t * 0.5 + w.seed) % 4.3) < 0.15) continue;
+        const sp = SPR.SPECIES[w.look] || {}, k = sp.size || 1.5, ex = Math.max(2, Math.round(2.5 * k * (sp.slim ? 0.82 : 1)));
+        const ey = w.y + Math.round(-19.5 * k) - Math.round(1.3 * k);
+        ctx.globalAlpha = 0.55 * w.shown;
+        for (const s of [-1, 1]) ctx.drawImage(glow('255,236,170'), w.x + s * ex - 4 + (s < 0 ? -0.5 : 0.5), ey - 3.5, 8, 8);
+      }
       // ondas de maullido o silbido: un anillo de luz que se abre
       for (const fx of g.effects) {
         if (fx.type !== 'ring') continue;
@@ -640,6 +692,21 @@
       const K = this.K, W = this.W, H = this.H;
       ctx.setTransform(K, 0, 0, K, 0, 0);
       ctx.imageSmoothingEnabled = true;
+      if (kind === 'snow') {
+        // copos de un píxel de arte (o dos, los cercanos), que caen con vaivén y algo de viento
+        ctx.imageSmoothingEnabled = false;
+        for (const p of this.particles) {
+          p.y += dt * (9 + p.sp * 13); p.x += (Math.sin(t * 0.7 * p.sp + p.ph) * 7 - 4) * dt;
+          if (p.y > H + 4) { p.y -= H + 8; p.x = hash2(Math.floor(t * 10), Math.floor(p.ph * 1000), this.seed) * W; }
+          if (p.x < -4) p.x += W + 8; else if (p.x > W + 4) p.x -= W + 8;
+          const big = p.r > 1.5;
+          ctx.globalAlpha = big ? 0.95 : 0.7;
+          ctx.fillStyle = big ? '#ffffff' : '#e8f0fa';
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), big ? 2 : 1, big ? 2 : 1);
+        }
+        ctx.globalAlpha = 1;
+        return;
+      }
       if (kind === 'rain') {
         ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = 'rgba(170,195,255,0.3)'; ctx.lineWidth = 0.6;

@@ -50,6 +50,16 @@
   for (const k of cats) for (let f = 0; f < 4; f += (k === 'tabby' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
   r = section('Roedores caminando');
   for (const k of rods) for (let f = 0; f < 4; f += (k === 'mouse' ? 1 : 2)) show(r, S.walk(k, f), k + ' ' + f);
+  r = section('Perros: los Fieles (sentados y caminando)');
+  const dogs = Object.keys(S.SPECIES).filter((k) => S.SPECIES[k].kind === 'dog');
+  for (const k of dogs) { show(r, S.sit(k, {}), k); show(r, S.sit(k, { mouth: true, sway: 1 }), k + ' jadea'); }
+  for (const k of dogs) for (let f = 0; f < 4; f += 2) show(r, S.walk(k, f), k + ' ' + f);
+  r = section('Fuego');
+  for (const k of ['brasero', 'fogata']) for (let f = 0; f < 3; f++) show(r, S.base(k, f).px, k + ' ' + f);
+  r = section('Invierno');
+  for (let i = 0; i < 3; i++) show(r, S.tree(i * 5 + 1, 'nevado'), 'pino nevado');
+  show(r, S.pine(4), 'pino'); show(r, S.snowy(S.car(2)), 'auto nevado'); show(r, S.snowy(S.rubble(2)), 'escombros nevados');
+  show(r, S.snowy(S.crate(1)), 'cajas nevadas'); show(r, S.snowy(S.sacks(1)), 'sacos nevados'); show(r, S.snowy(S.lamp(1).px), 'farol nevado'); show(r, S.snowy(S.bush(2)), 'arbusto nevado');
   r = section('Asientos y proyectiles');
   for (const k of ['post', 'rock', 'stump', 'mound', 'tallrock', 'catapult']) show(r, S.base(k, 0).px, k);
   show(r, S.base('catapult', 1).px, 'catapult 1');
