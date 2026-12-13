@@ -94,7 +94,7 @@
       // Dentro de la app, el teléfono avisa de cosas que una página no llega a ver.
       nat.alAtras(() => typeof TD.ui.atras === 'function' && TD.ui.atras());
       // Una llamada o el centro de control tapan el juego sin ocultar la página: pausa y silencio igual.
-      nat.alPausar(() => { const ui = TD.ui; if (ui.game && !ui.screen) ui.togglePause(); TD.audio.suspend(); });
+      nat.alPausar(() => TD.ui.alOcultarse());
       // Al volver, el sonido regresa solo: dentro de la app no hace falta esperar un toque del jugador.
       nat.alReanudar(() => TD.audio.unlock());
       // El teléfono contestó tarde y el juego había arrancado sin partida: la que faltaba aparece ahora.

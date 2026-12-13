@@ -57,7 +57,8 @@
   function thump(ms = 18) {
     if (!settings.shake) return;
     try {
-      if (TD.nativo && TD.nativo.vibrar) TD.nativo.vibrar(ms > 25 ? 'HEAVY' : 'MEDIUM');
+      // En la app vibra el motor háptico del teléfono, con su propia mesura (js/nativo.js); en la web, el navegador.
+      if (TD.nativo && TD.nativo.activo) TD.nativo.vibrar(ms > 25 ? 'fuerte' : 'medio');
       else if (globalThis.navigator && navigator.vibrate) navigator.vibrate(ms);
     } catch (e) { /* sin vibración */ }
   }

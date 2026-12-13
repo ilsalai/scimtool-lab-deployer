@@ -92,11 +92,7 @@
       };
       watchDpr();
       // Si el juego queda oculto (otra app, pantalla bloqueada, otra pestaña): pausa y silencio.
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) return;
-        if (this.game && !this.game.finished && !this.screen) this.showPause();
-        TD.audio.suspend();
-      });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.alOcultarse(); });
       document.addEventListener('keydown', (e) => this.onKey(e));
       // Otra pestaña guardó la campaña: se relee para no pisar sus cambios con una copia vieja.
       window.addEventListener('storage', (e) => {
@@ -155,6 +151,12 @@
       else if (k === 'x' || k === 'X' || k === 'Delete') { if (this.selected) this.game.sell(this.selected); }
       else if (k === '+' || k === '=') this.setSpeed(Math.min(3, this.speed + 1));
       else if (k === '-') this.setSpeed(Math.max(1, this.speed - 1));
+    }
+
+    /** El juego dejó de verse (otra app, pantalla bloqueada, una llamada): pausa y silencio. */
+    alOcultarse() {
+      if (this.game && !this.game.finished && !this.screen) this.showPause();
+      TD.audio.suspend();
     }
 
     /** Botón Atrás de Android (lo avisa la app; ver js/nativo.js y js/main.js). Devuelve true si la
