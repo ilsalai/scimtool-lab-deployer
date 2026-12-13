@@ -573,6 +573,7 @@
       const p = clamp(fx.age / fx.life, 0, 1);
       const ax = fx.x * S, ay = fx.y * S;
       this.artT(ctx);
+      if (fx.age < 0 && fx.type !== 'ko') return; // todavía no empieza
       if (TD.anim.drawEffect(this, ctx, fx)) { ctx.globalAlpha = 1; return; }
       const dot = (x, y, s, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(ax + x - s / 2), Math.round(ay + y - s / 2), s, s); };
       switch (fx.type) {

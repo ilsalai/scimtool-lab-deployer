@@ -37,6 +37,9 @@
 
     pick: (arr, r = Math.random) => arr[Math.floor(r() * arr.length)],
 
+    /** «1 lata», «3 latas». */
+    plural: (n, one, many) => `${n} ${n === 1 ? one : many}`,
+
     /** Redondea a 1 decimal para mostrar estadísticas. */
     fmt1: (n) => String(Math.round(n * 10) / 10),
   };

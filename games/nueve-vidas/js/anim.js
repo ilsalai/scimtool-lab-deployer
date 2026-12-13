@@ -315,6 +315,10 @@
         let look = fx.look;
         if (fx.loot && SPR.SPECIES[look + '_loot']) look += '_loot';
         const spr = r.koSprite ? r.koSprite(fx, look) : SPR.walkSprite(look, 1);
+        if (fx.age < 0) { // el zarpazo que lo mató aún no cae: sigue en pie un instante
+          r.blit(ctx, spr.cv, spr, Math.round(ax), Math.round(ay) + 5, fx.face < 0);
+          return true;
+        }
         let vx = fx.fromX != null ? fx.x - fx.fromX : -fx.face, vy = fx.fromY != null ? fx.y - fx.fromY : 0;
         const d = Math.hypot(vx, vy) || 1; vx /= d; vy /= d;
         const far = (fx.boss ? 5 : 18) * easeOut(p), up = Math.sin(p * Math.PI) * (fx.boss ? 3 : 13);
@@ -372,13 +376,14 @@
     powAt.set(game, n);
     const words = POW_WORDS[kind] || POW_WORDS.gatos;
     const word = words[Math.floor(Math.random() * words.length)];
-    game.addEffect({ type: 'pow', x, y: y - 16, text: word, kind, life: kind === 'jefe' ? 0.9 : 0.5, tilt: (Math.random() - 0.5) * 0.3 });
+    // Arriba y a un lado del golpe, para no tapar el zarpazo ni al que lo recibe.
+    game.addEffect({ type: 'pow', x: x + (kind === 'jefe' ? 0 : 14), y: y - 30, text: word, kind, life: kind === 'jefe' ? 0.9 : 0.5, tilt: (Math.random() - 0.5) * 0.3 });
   }
   /** Estrella dentada con la palabra, nítida (se dibuja en píxeles de pantalla). */
   function drawPow(ctx, fx, x, y, K) {
     const p = clamp(fx.age / fx.life, 0, 1);
     const pop = p < 0.18 ? 0.5 + (p / 0.18) * 0.7 : p < 0.3 ? 1.2 - ((p - 0.18) / 0.12) * 0.2 : 1;
-    const big = fx.kind === 'jefe' ? 1.5 : 1, r = 11 * K * pop * big;
+    const big = fx.kind === 'jefe' ? 1.5 : 1, r = 9.5 * K * pop * big;
     ctx.setTransform(1, 0, 0, 1, x, y - p * 6 * K);
     ctx.rotate(fx.tilt || 0);
     ctx.globalAlpha = p > 0.75 ? 1 - (p - 0.75) / 0.25 : 1;
@@ -392,7 +397,7 @@
     ctx.lineJoin = 'round';
     ctx.lineWidth = 1.6 * K; ctx.strokeStyle = '#2a1018'; ctx.fillStyle = fill;
     ctx.fill(); ctx.stroke();
-    ctx.font = `900 ${Math.round(7 * K * pop * big)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.font = `900 ${Math.round(6.2 * K * pop * big)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 1.4 * K; ctx.strokeStyle = '#2a1018'; ctx.strokeText(fx.text, 0, K * 0.4);
     ctx.fillStyle = fx.kind === 'sardina' ? '#3f6a1a' : '#c8202f'; ctx.fillText(fx.text, 0, K * 0.4);

@@ -41,6 +41,8 @@
       this.summonTimer = def.summon ? def.summon.every : 0;
       this.age = 0;
       this.hitFlash = 0;
+      this.hitDelay = 0;   // el destello de un golpe que todavía no se ve
+      this.koHold = 0;
       this.seed = Math.random() * 1000;
       this.x = 0; this.y = 0; this.dx = 1; this.dy = 0;
       this._updatePos();
@@ -75,6 +77,7 @@
       if (!this.alive) return;
       this.age += dt;
       this.hitFlash = Math.max(0, this.hitFlash - dt);
+      if (this.hitDelay > 0) { this.hitDelay -= dt; if (this.hitDelay <= 0) this.hitFlash = 0.12; }
 
       if (this.def.hide) {
         this.hideTimer -= dt;
@@ -137,11 +140,13 @@
     }
 
     /** Aplica daño teniendo en cuenta la armadura. Devuelve el daño real. */
-    takeDamage(amount, { pierce = false, source = null } = {}) {
+    /** delay: segundos hasta que el golpe se ve (el cuerpo a cuerpo pega al saltar y se ve al aterrizar). */
+    takeDamage(amount, { pierce = false, source = null, delay = 0 } = {}) {
       if (!this.alive) return 0;
       const dmg = pierce ? amount : Math.max(1, amount - this.def.armor);
       this.hp -= dmg;
-      this.hitFlash = 0.12;
+      if (delay > 0) this.hitDelay = delay; else this.hitFlash = 0.12;
+      this.koHold = delay;
       // Para el retroceso visual: de dónde vino el golpe y qué tan fuerte fue.
       if (source) { this.hitFromX = source.x; this.hitFromY = source.y; }
       this.hitPower = Math.min(1, dmg / Math.max(1, this.maxHp) * 3 + 0.25);
@@ -259,10 +264,9 @@
       s.t -= dt;
       if (s.t > 0) return;
       this.strike = null;
-      const e = s.target;
-      if (!e.alive || !this.canSee(e)) return;
-      e.takeDamage(s.damage, { pierce: !!this.def.pierce, source: this });
-      this.game.addEffect({ type: 'slash', x: e.x, y: e.y, life: 0.34, dir: this.facing, faction: this.def.faction, power: e.hitPower || 0.5 });
+      // El daño ya cayó al saltar; aquí solo llega lo que se ve. Si la presa sigue viva, el zarpazo la sigue.
+      const e = s.target, x = e.alive ? e.x : s.x, y = e.alive ? e.y : s.y;
+      this.game.addEffect({ type: 'slash', x, y, life: 0.34, dir: this.facing, faction: this.def.faction, power: s.power });
       this.game.emit('strike', this);
     }
 
@@ -297,8 +301,11 @@
       this.cooldown = 1 / st.rate;
 
       if (this.def.attack === 'melee') {
-        // Salta y el zarpazo cae al aterrizar (ver _land).
-        this.strike = { target, t: STRIKE_DELAY, damage: st.damage };
+        // El daño cae ya, al elegir la presa: así dos luchadores no gastan su golpe en el mismo enemigo
+        // ni se cuela nadie entre el salto y el zarpazo. Lo que se ve (el zarpazo, el destello, el
+        // retroceso, la caída) llega un instante después, cuando aterriza (ver _land).
+        target.takeDamage(st.damage, { pierce: !!this.def.pierce, source: this, delay: STRIKE_DELAY });
+        this.strike = { target, t: STRIKE_DELAY, x: target.x, y: target.y, power: target.hitPower || 0.5 };
         this.leapX = target.x; this.leapY = target.y;
         this.game.emit('pounce', this);
       } else {
@@ -353,9 +360,10 @@
         this.game.addEffect({ type: 'mark', x: this.tx, y: this.ty, radius: this.splash, life: 3, kind: this.kind });
         this.game.emit('splash', this);
       } else {
-        if (this.target && this.tower.canSee(this.target)) this.target.takeDamage(this.damage, opts);
-        this.game.addEffect({ type: 'hit', x: this.tx, y: this.ty, life: this.kind === 'dardo' ? 0.28 : 0.2, kind: this.kind });
-        this.game.emit('hit', this);
+        const hit = !!(this.target && this.tower.canSee(this.target));
+        if (hit) this.target.takeDamage(this.damage, opts);
+        this.game.addEffect({ type: 'hit', x: this.tx, y: this.ty, life: hit && this.kind === 'dardo' ? 0.28 : 0.2, kind: hit ? this.kind : 'piedra' });
+        if (hit) this.game.emit('hit', this); // el que falla no suena ni sacude
       }
     }
   }

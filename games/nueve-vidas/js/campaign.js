@@ -170,7 +170,7 @@
       let lootLine = '';
       if (loot && loot.stolen > 0) {
         lootLine = escaped > 0
-          ? ` Los ladrones se llevaron ${escaped} ${f.currency}.`
+          ? ` Los ladrones se llevaron ${TD.util.plural(escaped, f.currencyOne, f.currency)}.`
           : ` Los ladrones no se llevaron nada: todo lo robado volvió.`;
       }
       this.log('win', `${this.character.name} defendió ${level.name}${how}.${lootLine}`, { level: level.name, stars });

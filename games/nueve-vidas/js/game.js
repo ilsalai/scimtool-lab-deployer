@@ -119,6 +119,9 @@
       if (this.finished) {
         // Lo que iba volando ya no tiene a quién pegarle: que no quede colgado en el aire.
         if (this.projectiles.length) this.projectiles.length = 0;
+        // Las unidades terminan el gesto que tenían a medias (el salto, el retroceso) y vuelven al reposo.
+        for (const t of this.towers) { t.anim = Math.max(0, t.anim - dt * 3); t.engaged = false; t.strike = null; }
+        for (const e of this.enemies) e.hitFlash = Math.max(0, e.hitFlash - dt);
         return;
       }
       this.time += dt;
@@ -166,15 +169,17 @@
       this.stats.kills++;
       this.stats.earned += e.def.reward;
       this.addEffect({ type: 'text', text: `+${e.def.reward}`, x: e.x, y: e.y - e.radiusPx, color: '#f1c74c', life: 0.9 });
-      this.addEffect({ type: 'puff', x: e.x, y: e.y, radius: e.radiusPx, life: 0.5, boss: !!e.def.boss });
+      // Si lo mató un zarpazo que todavía está en el aire (koHold), el cuerpo aguanta en pie hasta que cae.
+      const hold = e.koHold || 0;
+      this.addEffect({ type: 'puff', x: e.x, y: e.y, radius: e.radiusPx, life: 0.5, boss: !!e.def.boss, delay: hold });
       // El caído sale despedido en contra del golpe (lo dibuja js/anim.js).
-      this.addEffect({ type: 'ko', x: e.x, y: e.y, life: e.def.boss ? 1.0 : 0.55, enemy: e.def.id, look: e.look || e.def.look, loot: e.carried > 0,
+      this.addEffect({ type: 'ko', x: e.x, y: e.y, life: e.def.boss ? 1.0 : 0.55, delay: hold, enemy: e.def.id, look: e.look || e.def.look, loot: e.carried > 0,
         face: e.dx < 0 ? -1 : 1, fromX: e.hitFromX, fromY: e.hitFromY, boss: !!e.def.boss, hidden: !!e.hidden });
       if (e.carried > 0) {
         // Cazado con el botín encima: lo robado vuelve.
         this.cans += e.carried;
         this.stats.recovered += e.carried;
-        this.addEffect({ type: 'text', text: `+${e.carried} recuperadas`, x: e.x, y: e.y - e.radiusPx - 12, color: '#ffe27a', life: 1.3, big: true });
+        this.addEffect({ type: 'text', text: `+${e.carried} ${e.carried === 1 ? 'recuperada' : 'recuperadas'}`, x: e.x, y: e.y - e.radiusPx - 12, color: '#ffe27a', life: 1.3, big: true });
         this.addEffect({ type: 'coins', x: e.x, y: e.y, life: 0.6 });
         this.emit('recover', { enemy: e, amount: e.carried });
       }
@@ -191,7 +196,7 @@
       e.carried = amount;
       this.stats.stolen += amount;
       this.stats.thieves++;
-      const txt = amount > 0 ? `-${amount} ${this.faction.currency}` : '¡nada que robar!';
+      const txt = amount > 0 ? `-${TD.util.plural(amount, this.faction.currencyOne, this.faction.currency)}` : '¡nada que robar!';
       this.addEffect({ type: 'text', text: txt, x: e.x, y: e.y - 22, color: '#ffb24a', life: 1.3, big: true });
       if (amount > 0) this.addEffect({ type: 'coins', x: e.x, y: e.y, life: 0.6 });
       this.emit('steal', { enemy: e, amount });
@@ -272,8 +277,9 @@
       return true;
     }
 
+    /** fx.delay: segundos antes de empezar (mientras tanto su edad es negativa y no se dibuja). */
     addEffect(fx) {
-      fx.age = 0;
+      fx.age = -(fx.delay || 0);
       if (fx.life == null) fx.life = 0.5;
       this.effects.push(fx);
       return fx;

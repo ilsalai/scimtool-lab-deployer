@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const plural = TD.util.plural;
 
   const ICONS = {
     paw: '<svg viewBox="0 0 24 24"><circle cx="6.5" cy="8.5" r="2.3"/><circle cx="11" cy="5.5" r="2.3"/><circle cx="16" cy="6.5" r="2.3"/><circle cx="19.5" cy="11" r="2.1"/><path d="M12.5 10.5c-3.6 0-6.8 3.3-6.8 6.2 0 1.9 1.5 3.3 3.4 3.3 1.2 0 2.1-.6 3.4-.6s2.2.6 3.4.6c1.9 0 3.4-1.4 3.4-3.3 0-2.9-3.2-6.2-6.8-6.2z"/></svg>',
@@ -719,7 +719,7 @@
         case 'summon': au.play('summon'); break;
         case 'bonus': au.play('bonus'); break;
         case 'waveStart': au.play('wave'); if (payload.text) this.toast(payload.text, 'wave'); this.refreshWavePanel(); this.syncMusic(); break;
-        case 'waveClear': this.toast(`Oleada ${payload.wave.index + 1} completa: +${payload.bonus} ${game.faction.currency}`, 'small'); this.refreshWavePanel(); this.syncMusic(); break;
+        case 'waveClear': this.toast(`Oleada ${payload.wave.index + 1} completa: +${plural(payload.bonus, game.faction.currencyOne, game.faction.currency)}`, 'small'); this.refreshWavePanel(); this.syncMusic(); break;
         case 'spawn': if (payload.def.boss) this.syncMusic(); break;
         case 'leak': this.onLeak(payload); break;
         case 'steal': this.onSteal(payload); break;
@@ -753,7 +753,7 @@
       this.stealToastWave = g.waveIndex;
       const who = `${cap(d.article || 'un')} ${d.name}`;
       this.toast(amount > 0
-        ? `¡${who} se lleva ${amount} ${f.currency}! Que no ${f.exitPhrase}: si cae antes, lo robado vuelve.`
+        ? `¡${who} se lleva ${plural(amount, f.currencyOne, f.currency)}! Que no ${f.exitPhrase}: si cae antes, lo robado vuelve.`
         : `${who} llegó ${f.baseTo}... y no encontró nada que robar.`, 'wave', 4500);
     }
 
@@ -763,7 +763,7 @@
       const g = this.game, f = g.faction;
       if (g.time - this.lastEscapeToast < 5) return;
       this.lastEscapeToast = g.time;
-      this.toast(`Se escaparon con ${amount} ${f.currency}. ${f.escapedPhrase}`, 'small', 3200);
+      this.toast(`Se escaparon con ${plural(amount, f.currencyOne, f.currency)}. ${f.escapedPhrase}`, 'small', 3200);
     }
 
     onLeak({ lost, echo }) {
