@@ -4,7 +4,9 @@
  * acelerada y guarda capturas en la carpeta indicada.
  * Termina con código 1 si la página da errores de consola, si una unidad no
  * queda en la casilla pedida o si no se llega a la pantalla de victoria.
- * Uso: node tools/smoke.mjs <carpeta-de-salida> */
+ * Uso: node tools/smoke.mjs <carpeta-de-salida>
+ * Variables: RAIZ (carpeta con el index.html a probar; por defecto el juego. Sirve para pasarle
+ *            la prueba a la copia que se empaqueta en la app: RAIZ=../nueve-vidas-app/www). */
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -21,7 +23,7 @@ const { chromium } = (() => {
 })();
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(here, '..');
+const root = process.env.RAIZ ? path.resolve(process.env.RAIZ) : path.join(here, '..');
 const out = process.argv[2] || path.join(here, 'smoke-out');
 fs.mkdirSync(out, { recursive: true });
 

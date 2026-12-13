@@ -3,6 +3,8 @@
  * la partida también se guarda en un documento privado del jugador
  * (data/users/<id>/partida), así lo sigue entre el teléfono y la computadora.
  * Fuera de claude.ai no hace nada y manda el almacenamiento del navegador.
+ * Todo lo que el juego sabe de claude.ai vive en este archivo: la app de las
+ * tiendas se arma sin él (ver nueve-vidas-app/scripts/preparar-www.mjs).
  *
  * Reglas: nunca se escribe antes de la primera lectura confirmada; gana la
  * copia con el "updated" más nuevo; una escritura a la vez y solo si algo
@@ -20,6 +22,19 @@
     lastJson: null,
     deferred: undefined,
     timer: null,
+
+    /** Recarga en caliente: claude.ai puede recargar la página por una versión nueva y devolverle lo que
+     *  guardó antes. Llama a `fn` con eso (o con un objeto vacío) cuando la página ya puede arrancar. */
+    alArrancar(fn) {
+      const hot = globalThis.claude && globalThis.claude.hot;
+      if (hot && typeof hot.ready === 'function') hot.ready(fn);
+      else fn((hot && hot.data) || {});
+    },
+    /** Qué guardar para la próxima recarga en caliente: `fn` devuelve la foto del momento. */
+    recordar(fn) {
+      const hot = globalThis.claude && globalThis.claude.hot;
+      if (hot && typeof hot.snapshot === 'function') hot.snapshot(fn);
+    },
 
     /** Se llama una vez al arrancar. Si no hay claude.ai, base de datos o identidad, se queda en local. */
     async start() {

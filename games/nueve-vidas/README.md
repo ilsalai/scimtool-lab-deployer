@@ -56,9 +56,11 @@ lento, baja sola), el sonido, la música y la sacudida de los golpes.
 ```
 games/nueve-vidas/
 ├── index.html              página única; aquí se listan los <script> de los niveles
+├── privacidad.html         política de privacidad (página suelta; la piden las tiendas)
 ├── css/style.css
 ├── js/
 │   ├── util.js             utilidades y TD.TILE (tamaño lógico de casilla)
+│   ├── nativo.js           puente con la app de las tiendas (Capacitor); en el navegador no hace nada
 │   ├── registry.js         TD.registerLevel / registerTower / registerEnemy / registerFaction, TD.g();
 │   │                       valida el contenido al cargarlo
 │   ├── data/
@@ -91,7 +93,11 @@ games/nueve-vidas/
     ├── smoke.mjs           prueba de humo con Chromium (Playwright)
     ├── galeria.mjs         capturas de la hoja de sprites y de cada nivel a mitad de una oleada
     ├── combate.mjs         fotos de los cuadros de un ataque, para revisar la animación
-    └── artefacto.mjs       arma la página que se publica como artefacto de claude.ai
+    ├── artefacto.mjs       arma la página que se publica como artefacto de claude.ai
+    ├── prueba-nativo.mjs   prueba del puente con la app, con un Capacitor de mentira
+    ├── icono.mjs           ícono y pantalla de inicio de la app, dibujados con el arte del juego
+    ├── capturas-tienda.mjs capturas para las fichas de App Store y Google Play
+    └── png.mjs             PNG a mano (sin canal alfa) para las dos anteriores
 ```
 
 El motor (`map.js`, `entities.js`, `game.js`, `campaign.js`, `registry.js`, `data/` y `levels/`) no
@@ -198,6 +204,9 @@ node tools/galeria.mjs ./capturas                    # la hoja de sprites y todo
 node tools/galeria.mjs ./capturas patio-de-carga:7   # un nivel, en la oleada 7
 node tools/combate.mjs ./capturas silo 6             # los cuadros de cada ataque, ampliados
 node tools/artefacto.mjs ./salida/nueve-vidas.html   # la página para publicar en claude.ai
+node tools/prueba-nativo.mjs      # comprueba el puente con la app: guardado, botón Atrás, pausa, audio
+node tools/icono.mjs              # redibuja el ícono y la pantalla de inicio en ../nueve-vidas-app/resources
+node tools/capturas-tienda.mjs ./ficha   # capturas en los tamaños que piden las tiendas
 ```
 
 `pruebas.js`, `simulate.js` y `artefacto.mjs` solo necesitan Node. `smoke.mjs`, `galeria.mjs` y
@@ -221,3 +230,8 @@ Es un sitio estático. Con GitHub Pages activado sobre la rama principal queda e
 También se publica como artefacto de claude.ai: `node tools/artefacto.mjs <salida.html>` escribe
 la página (claude.ai pone el esqueleto) e imprime la lista de archivos `.css` y `.js` que van a su
 lado. Ahí el juego guarda la partida en la nube, en un documento privado de cada jugador.
+
+Para App Store y Google Play el mismo juego se empaqueta con Capacitor desde la carpeta hermana:
+los pasos, de cero a la tienda, están en [../nueve-vidas-app/README.md](../nueve-vidas-app/README.md).
+Dentro de la app, `js/nativo.js` guarda una copia de la partida en el almacenamiento nativo, atiende
+el botón Atrás de Android y pausa el juego cuando la app pierde el foco; en el navegador no hace nada.

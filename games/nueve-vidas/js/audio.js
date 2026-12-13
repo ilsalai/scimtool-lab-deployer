@@ -14,16 +14,30 @@
     o.start(t0); o.stop(t0 + dur + 0.03);
   }
 
+  /* Un segundo de ruido blanco por contexto, que sirve para todos los golpes: cada uno toma un tramo
+   * distinto y la caída la pone la ganancia. Antes se llenaba un búfer nuevo en cada impacto, y en
+   * una oleada cargada eso es basura de memoria varias veces por segundo. */
+  const ruidos = new WeakMap();
+  function ruido(ctx) {
+    let b = ruidos.get(ctx);
+    if (!b) {
+      b = ctx.createBuffer(1, Math.floor(ctx.sampleRate), ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ruidos.set(ctx, b);
+    }
+    return b;
+  }
+
   function noise(ctx, dest, { t0, dur = 0.1, vol = 0.3, filter = 1200, type = 'lowpass' }) {
-    const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const buf = ruido(ctx);
     const src = ctx.createBufferSource(); src.buffer = buf;
     const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = filter;
-    const g = ctx.createGain(); g.gain.value = vol;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
     src.connect(flt); flt.connect(g); g.connect(dest);
-    src.start(t0);
+    src.start(t0, Math.random() * Math.max(0, buf.duration - dur), dur);
   }
 
   const SOUNDS = {
@@ -60,29 +74,78 @@
   };
   const THROTTLE = { shoot: 0.06, hit: 0.05, kill: 0.05, lob: 0.08, pounce: 0.08, splash: 0.1, pulse: 0.2, snap: 0.06, blow: 0.08, honk: 0.2, whistle: 0.2, slash: 0.07, thud: 0.12, pierce: 0.08 };
 
+  const VIGIA = 300; // ms que se le dan al reloj del contexto para moverse después de pedirle que suene
+  const reloj = () => (globalThis.performance ? performance.now() : Date.now());
+
   const audio = {
     ctx: null,
     master: null,
     enabled: (() => { try { return localStorage.getItem('nueveVidas.sound') !== '0'; } catch (e) { return true; } })(),
     last: {},
+    _vigia: null,   // comprobación pendiente después de un resume()
+    _muestra: null, // la última vez que se miró el reloj del contexto: { ctx, t, real }
+
+    _crear() {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!AC) return false;
+      try { this.ctx = new AC(); } catch (e) { this.ctx = null; return false; }
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.22;
+      this.master.connect(this.ctx.destination);
+      this.last = {};       // los tiempos anotados eran del reloj del contexto anterior
+      this._muestra = null;
+      return true;
+    },
     /** Debe llamarse tras un gesto del usuario (los navegadores lo exigen). */
     unlock() {
-      if (!this.ctx) {
-        const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-        if (!AC) return;
-        this.ctx = new AC();
-        this.master = this.ctx.createGain();
-        this.master.gain.value = 0.22;
-        this.master.connect(this.ctx.destination);
-      }
+      if (!this.ctx && !this._crear()) return;
+      const ctx = this.ctx;
       // La música arranca en cuanto el navegador deja sonar algo. Safari puede dejar el contexto
       // "interrupted" (llamada, Siri, alarma): se reanuda en cualquier estado que no sea "running".
-      const music = () => { if (TD.music) TD.music.resume(); };
-      if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.then) p.then(music, () => {}); } else music();
+      const music = () => { if (this.ctx === ctx && TD.music) TD.music.resume(); };
+      if (ctx.state !== 'running') {
+        let p = null;
+        try { p = ctx.resume(); } catch (e) { /* cerrado o roto: lo verá el vigía */ }
+        if (p && p.then) p.then(music, () => {});
+        this._vigilar();
+      } else if (this._trabado()) this._renacer();
+      else music();
+    },
+    /** Tras una llamada o al volver de segundo plano, WebKit puede dejar el contexto mudo para siempre:
+     *  acepta el resume() y su reloj no avanza. Se le dan VIGIA ms; si sigue quieto, se cambia por uno nuevo. */
+    _vigilar() {
+      if (this._vigia) return;
+      const ctx = this.ctx, t0 = ctx.currentTime;
+      this._vigia = setTimeout(() => {
+        this._vigia = null;
+        if (this.ctx !== ctx || ctx.currentTime > t0) return;      // ya es otro, o ya camina
+        if (globalThis.document && document.hidden) return;        // sigue oculto: no hay nada que oír
+        // Uno que nunca sonó no está trabado: el navegador todavía espera un gesto del jugador,
+        // y uno nuevo esperaría lo mismo.
+        if (t0 > 0) this._renacer();
+      }, VIGIA);
+    },
+    /** ¿Dice que suena, pero su reloj no se movió desde el toque anterior? */
+    _trabado() {
+      const ctx = this.ctx, real = reloj(), m = this._muestra;
+      if (!m || m.ctx !== ctx || ctx.currentTime !== m.t) { this._muestra = { ctx, t: ctx.currentTime, real }; return false; }
+      return m.t > 0 && real - m.real > VIGIA;
+    },
+    /** Cierra el contexto y abre otro. La música vuelve a empezar en el nuevo en cuanto suene. */
+    _renacer() {
+      const viejo = this.ctx;
+      if (TD.music) TD.music.silence(); // sus nodos eran del contexto viejo
+      if (this._vigia) { clearTimeout(this._vigia); this._vigia = null; }
+      this.ctx = null; this.master = null;
+      try { const p = viejo.close(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ya estaba cerrado */ }
+      if (this._crear()) this.unlock();
     },
     /** Al pasar a segundo plano: que no suene nada mientras no se ve. */
     suspend() {
-      if (this.ctx && this.ctx.state === 'running') { try { this.ctx.suspend(); } catch (e) { /* nada */ } }
+      if (this._vigia) { clearTimeout(this._vigia); this._vigia = null; }
+      if (this.ctx && this.ctx.state === 'running') {
+        try { const p = this.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* nada */ }
+      }
     },
     toggle() {
       this.enabled = !this.enabled;

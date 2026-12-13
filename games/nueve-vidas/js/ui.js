@@ -157,6 +157,26 @@
       else if (k === '-') this.setSpeed(Math.max(1, this.speed - 1));
     }
 
+    /** Botón Atrás de Android (lo avisa la app; ver js/nativo.js y js/main.js). Devuelve true si la
+     *  interfaz lo resolvió; con false, en el menú principal, el sistema manda la app al fondo. */
+    atras() {
+      const s = this.screen;
+      if (s === 'menu') return false;
+      if (!s) {
+        if (!this.game) return false;
+        if (this.game.finished) return true;                        // ya viene el resultado, o la Rueda
+        // Igual que Esc: primero suelta lo que se tenga en la mano; si no hay nada, pausa.
+        if (this.placing || this.selected) { this.cancelPlacing(); this.select(null); } else this.showPause();
+        return true;
+      }
+      if (s === 'pause') this.hideOverlay();
+      else if (s === 'intro' || s === 'result') this.action('levels');
+      else if (s === 'wheel' || s === 'born' || s === 'war') { /* relatos: se cierran con su propio botón */ }
+      else if (this.game && !this.game.finished) this.showPause();  // una pantalla nueva abierta sobre la batalla
+      else this.action('menu');                                     // niveles, Crónica, ayuda, confirmación
+      return true;
+    }
+
     action(name, data) {
       switch (name) {
         case 'new-game': { const r = this.campaign.newGame(); this.setFactionClass('gatos'); this.showBorn({ character: r.character, text: r.text, first: true }); break; }
@@ -238,6 +258,8 @@
 
     /** Elige qué suena según la pantalla y la partida: menú, la Rueda, o el tema del nivel con su intensidad. */
     syncMusic() {
+      // De paso: con las oleadas en marcha y sin pausa, la pantalla del teléfono no se apaga (js/nativo.js).
+      if (TD.nativo) TD.nativo.despierta(!!this.game && !this.game.finished && this.game.state !== 'build' && !this.screen);
       const m = TD.music;
       if (!m) return;
       const g = this.game;
@@ -703,6 +725,7 @@
     /* ------------------------------------------------- eventos del juego */
     handleEvent(type, payload, game) {
       if (game !== this.game) return;
+      if (TD.nativo) TD.nativo.golpe(type); // en la app, el teléfono vibra con los golpes que importan
       const au = TD.audio;
       switch (type) {
         case 'build': au.play('build'); this.refreshShop(); break;

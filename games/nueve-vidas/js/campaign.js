@@ -6,10 +6,12 @@
   const KEY = 'nueveVidas.campaign.v1';
   const MAX_LIVES = 9;
 
+  // Dentro de la app de las tiendas cada guardado y cada borrado se copian al almacenamiento nativo
+  // (js/nativo.js): el del WebView puede vaciarlo el sistema. En la web TD.nativo no hace nada.
   const storage = {
     get() { try { return globalThis.localStorage ? localStorage.getItem(KEY) : null; } catch (e) { return null; } },
-    set(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* sin almacenamiento: se juega igual */ } },
-    del() { try { localStorage.removeItem(KEY); } catch (e) { /* idem */ } },
+    set(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* sin almacenamiento: se juega igual */ } if (TD.nativo) TD.nativo.guardar(KEY, v); },
+    del() { try { localStorage.removeItem(KEY); } catch (e) { /* idem */ } if (TD.nativo) TD.nativo.borrar(KEY); },
   };
 
   /** Género con que se lee un nombre propio del bando: 'm', 'f' o null si le queda bien a cualquiera. */
