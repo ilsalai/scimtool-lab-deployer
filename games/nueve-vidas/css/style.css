@@ -244,11 +244,14 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 /* ------------------------------------------------------------ responsive */
 /* Columna (tablero arriba, paneles abajo) solo cuando la ventana es alta o casi cuadrada:
    un iPad en vertical o una ventana angosta. Un teléfono en horizontal va en fila. */
-@media (max-aspect-ratio: 6/5) {
+@media (max-aspect-ratio: 1/1) {
   #stage { flex-direction: column; overflow: auto; }
   #canvas-wrap { flex: none; min-height: 0; }
   #sidebar { width: auto; border-left: none; border-top: 1px solid var(--line); overflow: visible; }
   #wave-panel { order: -1; } /* el botón de la oleada, justo debajo del tablero */
+  /* La unidad elegida va justo debajo del tablero y ocupa el lugar de la tienda: si no, su panel cae fuera de la pantalla. */
+  body.has-sel #shop { display: none; }
+  body.has-sel #tower-panel { order: -2; }
   .hud-center .level-name { display: none; }
   .hud-left .chip-name { display: none; }
   #hud { gap: 6px 10px; padding: 6px 8px; flex-wrap: wrap; }
@@ -278,11 +281,12 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #game { border-radius: 8px; }
   #hud {
     grid-column: 1; grid-row: 1; align-self: start; z-index: 4; pointer-events: none;
-    background: none; border: 0; padding: 6px 9px; gap: 5px; justify-content: flex-start; align-items: flex-start;
+    background: none; border: 0; padding: 3px 9px; gap: 5px; justify-content: flex-start; align-items: flex-start;
   }
   .hud-left { display: contents; }
+  .hud-right > .btn { pointer-events: auto; } /* las píldoras de vidas, moneda y oleada dejan pasar el toque al tablero */
   .char-chip, .stat, .hud-right > .btn {
-    pointer-events: auto; background: rgba(15, 22, 17, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
+    background: rgba(15, 22, 17, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   }
   .char-chip { gap: 5px; padding: 2px 10px 2px 2px; height: 34px; }
@@ -300,7 +304,9 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #toasts { top: 46px; gap: 4px; }
   .toast { font-size: 12.5px; padding: 6px 10px; }
 
-  #sidebar { grid-column: 2; grid-row: 1; width: auto; padding: 6px; gap: 6px; min-height: 0; }
+  #sidebar { grid-column: 2; grid-row: 1; width: auto; padding: 6px; gap: 6px; min-height: 0; overflow: hidden; }
+  #shop, #tower-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  #wave-panel { flex: none; }
   .panel { padding: 6px; border-radius: 10px; }
   #shop h3, #shop .hint, .card .hotkey, #tp-record, .tp-type { display: none; }
   /* la tienda es una lista: retrato, nombre y oficio, precio */
@@ -318,7 +324,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .tp-stats { font-size: 12.5px; gap: 1px; margin-bottom: 6px; }
   .field { margin-bottom: 6px; font-size: 12px; }
   .tp-actions { gap: 6px; }
-  .tp-actions .btn { padding: 6px 2px; font-size: 12.5px; }
+  .tp-actions .btn { padding: 6px 2px; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #wave-panel { margin-top: auto; }
   #wave-title, #wave-preview, #wave-text { display: none; }
   .countdown { margin: 0 0 6px; }
@@ -333,7 +339,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   h2 { font-size: 21px; }
 }
 /* Teléfonos angostos: en la lista sobra el icono de la moneda (el número amarillo ya lo dice) y así cabe el nombre entero. */
-@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 800px) {
   .card-cost svg { display: none; }
   .card-name { font-size: 12px; }
   .card-role { font-size: 10px; }

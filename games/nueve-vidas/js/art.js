@@ -10,7 +10,7 @@
 
   /** Dibuja varias piezas (sprites con desplazamiento) centradas y con la mayor ampliación entera que quepa.
    *  front: si la figura no cabe ni a tamaño real, conserva los pies y la cara (recorta la cola y lo más alto). */
-  function compose(canvas, parts, box, front = false) {
+  function compose(canvas, parts, box, front = false, scale = 0) {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
@@ -26,7 +26,9 @@
     // Los grandes (jefes, tanques) solo caben a tamaño real y quedan diminutos junto al resto: en las fichas
     // amplias se dibujan al doble aunque pierdan la punta de la cola. En el panel de oleada todos van a ×1.
     if (front && k === 1 && canvas.width >= 64 && bw * 2 <= canvas.width * 1.17 && bh * 2 <= canvas.height * 1.17) k = 2;
+    if (scale) k = scale; // escala fija: todas las figuras de una lista al mismo tamaño, aunque alguna pierda un borde
     let ox = Math.floor((canvas.width - bw * k) / 2), oy = Math.floor((canvas.height - bh * k) / 2);
+    if (scale) oy = Math.min(oy, canvas.height - bh * k - 2 > 0 ? canvas.height - bh * k - 2 : canvas.height - bh * k); // pies sobre una misma línea
     if (front && ox < 0) ox = canvas.width - bw * k;   // mira a la derecha: se conserva la cara
     if (front && oy < 0) oy = canvas.height - bh * k;  // y los pies
     for (const p of parts) {
@@ -44,11 +46,16 @@
     compose(canvas, parts, bust ? { x: -12, w: 24, h: 24 } : null);
   }
 
-  /** Una unidad con su postura, su equipo y su asiento (tienda, panel, presentación del nivel). */
+  /** Una unidad con su postura y su equipo (tienda, panel, presentación del nivel). Va sin asiento, salvo
+   *  la catapulta, que es su arma: así cabe al doble de tamaño y todas las de la lista salen a la misma
+   *  escala. Con el asiento solo la más baja llegaba a ×2 y las demás quedaban a la mitad. */
   function paintUnit(canvas, def, level = 0) {
     if (!def || !TD.poses) { if (def) paintPortrait(canvas, def.look, { base: def.base }); return; }
-    const b = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, level, 'idle');
-    compose(canvas, [{ spr: b, x: 0, y: 0 }, { spr: unit, x: b.seatX, y: b.seatY }], null);
+    const unit = TD.poses.unit(def, level, 'idle'), parts = [];
+    let x = 0, y = 0;
+    if (def.base === 'catapult') { const b = SPR.baseSprite(def.base, 0); parts.push({ spr: b, x: 0, y: 0 }); x = b.seatX; y = b.seatY; }
+    parts.push({ spr: unit, x, y });
+    compose(canvas, parts, null, false, canvas.width >= 60 ? 2 : 1);
   }
 
   /** Enemigo caminando de perfil, con su equipo (panel de oleada, presentación del nivel).

@@ -550,8 +550,10 @@
       const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       // En columna (ventanas altas) el alto del contenedor lo da el propio canvas: solo manda el ancho.
+      // Aun así se le pone tope, para que debajo quepan el botón de la oleada y la tienda sin desplazar.
       const column = getComputedStyle($('#stage')).flexDirection === 'column';
-      this.renderer.fit(Math.max(200, w), !column && h > 160 ? h : 1e9);
+      const room = globalThis.innerHeight - $('#hud').offsetHeight - 240;
+      this.renderer.fit(Math.max(200, w), column ? Math.max(240, room) : h > 160 ? h : 1e9);
       this.redraw = true; // cambiar de tamaño vacía el lienzo: hay que pintarlo aunque haya un menú abierto
     }
 
@@ -581,6 +583,8 @@
     }
     cancelPlacing() { this.setPlacing(null); }
     select(t) { this.selected = t || null; this.refreshTowerPanel(); }
+    /** ¿Diseño de teléfono (columna angosta a la derecha)? Las etiquetas largas se acortan. */
+    get compact() { try { return matchMedia('(orientation: landscape) and (max-height: 540px)').matches; } catch (e) { return false; } }
     /** ¿Se juega con el dedo? (para los textos de ayuda y el tamaño de los controles) */
     get touch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 
@@ -663,9 +667,9 @@
         if (on) $('#tp-targeting-name').textContent = b.dataset.name;
       }
       const up = $('#btn-upgrade');
-      up.textContent = t.canUpgrade ? `Mejorar · ${t.upgradeCost}` : 'Nivel máximo';
+      up.textContent = t.canUpgrade ? `Mejorar · ${t.upgradeCost}` : this.compact ? 'Máximo' : 'Nivel máximo';
       up.disabled = !t.canUpgrade || this.game.cans < t.upgradeCost;
-      $('#btn-sell').textContent = `Vender · +${t.sellValue}`;
+      $('#btn-sell').textContent = this.compact ? `Vender +${t.sellValue}` : `Vender · +${t.sellValue}`;
       $('#tp-record').textContent = `${plural(t.kills, 'baja', 'bajas')} · ${Math.round(t.damageDealt)} de daño`;
     }
 
@@ -698,7 +702,7 @@
       if (!g) return;
       const btn = $('#btn-wave'), fill = $('#countdown-fill');
       let label, disabled = false, width = '0%';
-      if (g.state === 'build') label = 'Iniciar la primera oleada';
+      if (g.state === 'build') label = this.compact ? 'Iniciar oleada' : 'Iniciar la primera oleada';
       else if (g.state === 'countdown') { label = `¡Enviar ya! +${plural(Math.ceil(g.countdown), g.faction.currencyOne, g.faction.currency)}`; width = `${(g.countdown / g.countdownTotal) * 100}%`; }
       else if (g.state === 'wave') { label = g.nextWave ? 'Oleada en curso…' : '¡Última oleada! Resiste.'; disabled = true; width = '100%'; }
       else { label = g.state === 'victory' ? 'Victoria' : 'Fin'; disabled = true; }
