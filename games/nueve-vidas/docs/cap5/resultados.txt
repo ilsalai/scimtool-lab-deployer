@@ -1,0 +1,155 @@
+Nueve Vidas · capítulo 5 «El Invierno Largo» · prototipo final · motor: /home/user/scimtool-lab-deployer/games/nueve-vidas
+10 semillas por fila (semilla = s × 7919 + order, como tools/simulate.js) · marcas: ✓N = ganó con N vidas, ✗oN = perdió en la oleada N
+
+--- Mapas: parser real (new TD.GameMap) y parser con la hoguera H ---
+5. El Río Helado (05-rio-helado) · 18x12 · camino 0 (S col 0, fila 1): 37 casillas, 38 celdas · camino 1 (S col 0, fila 6): 32 casillas, 33 celdas · comparten 25 celdas · E col 4, fila 8 · igual que el parser real: sí
+    3 hogueras · construibles: 119 en tierra (41 pegadas al camino, 26 a dos casillas) + 36 de hielo · 12 oleadas · 398 enemigos · 330 iniciales
+      0 TT....T......T..TT   TT3221T······T··TT
+      1 S####.............   #####2_···········
+      2 ....#.............   1+++#4____········
+      3 ..H.#.............   _+H+#44221_·······
+      4 ....#####.........   _+++#####5_______·
+      5 ~~~~~~~~#~~~~~~~~~   ********#*********
+      6 S###############~~   ################**
+      7 ~~~~~~~~~~~~~~~#~~   *+++***********#**
+      8 ..H.E#######...#..   _+H+########A_A#++
+      9 ...........#...#.H   ·+++2345577#797#+H
+     10 ...........#####..   ···_______7#####++
+     11 TT....T.......T.TT   TT····T··_3456T4TT
+        (derecha: cobertura a 2,6 casillas ÷4 en casillas pegadas al camino; _ = a dos casillas o más; * hielo; + al calor de una hoguera)
+15. La Acequia Helada (15-acequia-helada) · 18x12 · camino 0 (S col 8, fila 0): 32 casillas, 33 celdas · camino 1 (S col 0, fila 2): 38 casillas, 39 celdas · comparten 29 celdas · E col 6, fila 10 · igual que el parser real: sí
+    3 hogueras · construibles: 139 en tierra (56 pegadas al camino, 29 a dos casillas) + 22 de hielo · 12 oleadas · 398 enemigos · 330 iniciales
+      0 TT.....~S~......TT   TT___·_*#*_·····TT
+      1 .......~#~........   12221+++#*_·······
+      2 S###..H~#~........   ####3+H+#*_·······
+      3 ...#...~#~........   +++#3+++#*_______·
+      4 .H.######~........   +H+######*6456543_
+      5 .......~#~.#####..   +++2235*#*7#####4_
+      6 .......~#~.#...#..   ··_____*#*B#7A7#++
+      7 .......~#~.#...#.H   ······_*#*A#7_7#+H
+      8 .......~####...#..   ·····__*####8_7#++
+      9 .......~~~.....#..   ·····13***A9787#5_
+     10 ......E#########..   ····_2##########4_
+     11 TT.....~~~.....TTT   TT···12***55555TTT
+        (derecha: cobertura a 2,6 casillas ÷4 en casillas pegadas al camino; _ = a dos casillas o más; * hielo; + al calor de una hoguera)
+
+--- Equivalencia: capítulo 4 con el motor parcheado contra tools/simulate.js (motor sin tocar) ---
+  El Patio de Carga  equilibrada  simulate.js 10/10 · 9.0 vidas · parcheado 10/10 · 9.0 vidas → IGUAL
+  El Patio de Carga  agresiva     simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  El Patio de Carga  soloBasicas  simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  El Patio de Carga  perezosa     simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  El Silo            equilibrada  simulate.js 10/10 · 8.3 vidas · parcheado 10/10 · 8.3 vidas → IGUAL
+  El Silo            agresiva     simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  El Silo            soloBasicas  simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  El Silo            perezosa     simulate.js 0/10 · 0.0 vidas · parcheado 0/10 · 0.0 vidas → IGUAL
+  Idéntico: los niveles sin frío no cambian.
+
+=== 4. El Patio de Carga [gatos] · capítulo 4, referencia · 12 oleadas · 314 enemigos · 300 iniciales ===
+  equilibrada                    10/10 · vidas 9.0 · [✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9] · robado 453/perdido 10 · ingreso 3016 · sobran 431
+  agresiva                        0/10 · vidas 0.0 · [✗o8 ✗o8 ✗o8 ✗o7 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8] · robado 253/perdido 122 · ingreso 1002 · sobran 93
+  soloBasicas                     0/10 · vidas 0.0 · [✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12] · robado 924/perdido 224 · ingreso 2752 · sobran 1028
+  perezosa                        0/10 · vidas 0.0 · [✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2] · ingreso 400 · sobran 250
+
+=== 5. El Río Helado [gatos] · 12 oleadas · 398 enemigos · vida ×1.35 · 330 iniciales · frío +0.5 s → +1 s desde la oleada 3 ===
+  equilibrada                    10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+                                  vidas perdidas por oleada: o8: rata 0.5, topo 0.2 | o9: topo 0.1, rata 0.3
+                                  daño: lince 34% (fría 0%) · vigia 25% (fría 2%) · lanzasardinas 24% (fría 4%) · zarpas 11% (fría 7%) · maullador 6% (fría 5%) · fogonera 0%
+  agresiva                        0/10 · vidas 0.0 · [✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7] · fuegos 2.0 · al calor 93% · apagados 1.4 · robado 26/perdido 0 · ingreso 894 · sobran 83
+  soloBasicas                     0/10 · vidas 0.0 · [✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8] · fuegos 0.0 · al calor 73% · apagados 0.0 · robado 22/perdido 22 · ingreso 1160 · sobran 38
+  perezosa                        0/10 · vidas 0.0 · [✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2] · fuegos 0.0 · al calor 67% · apagados 0.0 · ingreso 400 · sobran 250
+  equilibrada SIN apoyo           0/10 · vidas 0.0 · [✗o5 ✗o5 ✗o5 ✗o4 ✗o5 ✗o5 ✗o4 ✗o4 ✗o4 ✗o6] · fuegos 0.0 · al calor 41% · apagados 0.0 · robado 9/perdido 6 · ingreso 686 · sobran 61
+                                  vidas perdidas por oleada: o2: raton 2.5 | o3: raton 0.2, rata 3.3 | o4: rata 0.1, ardilla 1.4 | o5: capibara 0.9, raton 0.1, lemming 0.1 | o6: lemming 0.2, ardilla 0.2
+                                  daño: vigia 42% (fría 32%) · zarpas 32% (fría 78%) · lanzasardinas 19% (fría 100%) · maullador 6% (fría 100%)
+  -- la nieve --
+  sin nieve (no apagan)          10/10 · vidas 8.7 · [✓9 ✓9 ✓9 ✓8 ✓9 ✓9 ✓9 ✓8 ✓9 ✓8] · fuegos 3.0 · al calor 99% · apagados 0.0 · robado 251/perdido 99 · ingreso 3771 · sobran 799
+  fuego siempre pegado al camino 10/10 · vidas 6.3 · [✓6 ✓7 ✓6 ✓6 ✓6 ✓6 ✓6 ✓6 ✓7 ✓7] · fuegos 3.0 · al calor 98% · apagados 6.3 · robado 320/perdido 175 · ingreso 3736 · sobran 632
+  prudente (su calor nunca toca) 10/10 · vidas 8.6 · [✓8 ✓9 ✓9 ✓9 ✓9 ✓9 ✓6 ✓9 ✓9 ✓9] · fuegos 3.0 · al calor 99% · apagados 0.0 · robado 348/perdido 186 · ingreso 3735 · sobran 654
+  atenta (1.er apagado → rojo vivo) 10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓6 ✓7 ✓7 ✓9 ✓8 ✓7 ✓8] · fuegos 3.0 · al calor 100% · apagados 1.0 · robado 357/perdido 238 · ingreso 3718 · sobran 491
+  -- el hielo, el calor y el gasto --
+  hielo no construible           10/10 · vidas 7.8 · [✓7 ✓9 ✓7 ✓8 ✓8 ✓9 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 100% · apagados 2.9 · robado 278/perdido 177 · ingreso 3739 · sobran 683
+  coloca sin mirar el calor       0/10 · vidas 0.0 · [✗o8 ✗o5 ✗o8 ✗o6 ✗o8 ✗o5 ✗o5 ✗o8 ✗o5 ✗o8] · fuegos 2.0 · al calor 59% · apagados 2.1 · robado 87/perdido 48 · ingreso 1066 · sobran 64
+  gastadora (plan más largo)     10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 98% · apagados 3.0 · robado 256/perdido 167 · ingreso 3745 · sobran 81
+  cap. 4 gastadora (ref.)        10/10 · vidas 9.0 · [✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9] · robado 453/perdido 10 · ingreso 3016 · sobran 66
+  -- vidas que se arrastran --
+  llega con 6                    10/10 · vidas 4.9 · [✓6 ✓6 ✓6 ✓5 ✓4 ✓4 ✓6 ✓4 ✓4 ✓4] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  cap. 4 llega con 6 (ref.)      10/10 · vidas 6.0 · [✓6 ✓6 ✓6 ✓6 ✓6 ✓6 ✓6 ✓6 ✓6 ✓6] · robado 453/perdido 10 · ingreso 3016 · sobran 431
+  llega con 4                    10/10 · vidas 2.9 · [✓4 ✓4 ✓4 ✓3 ✓2 ✓2 ✓4 ✓2 ✓2 ✓2] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  cap. 4 llega con 4 (ref.)      10/10 · vidas 4.0 · [✓4 ✓4 ✓4 ✓4 ✓4 ✓4 ✓4 ✓4 ✓4 ✓4] · robado 453/perdido 10 · ingreso 3016 · sobran 431
+  llega con 3                    10/10 · vidas 1.9 · [✓3 ✓3 ✓3 ✓2 ✓1 ✓1 ✓3 ✓1 ✓1 ✓1] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  cap. 4 llega con 3 (ref.)      10/10 · vidas 3.0 · [✓3 ✓3 ✓3 ✓3 ✓3 ✓3 ✓3 ✓3 ✓3 ✓3] · robado 453/perdido 10 · ingreso 3016 · sobran 431
+  -- sensibilidad --
+  vida ×1.25                     10/10 · vidas 9.0 · [✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9] · fuegos 3.0 · al calor 99% · apagados 2.6 · robado 228/perdido 98 · ingreso 3781 · sobran 810
+  vida ×1.45                      8/10 · vidas 2.6 · [✓1 ✓4 ✓5 ✓5 ✓3 ✓3 ✓2 ✗o10 ✓3 ✗o10] · fuegos 3.0 · al calor 99% · apagados 3.8 · robado 347/perdido 247 · ingreso 3325 · sobran 445
+  frío 0.8 s                     10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓6 ✓7 ✓7 ✓9 ✓8 ✓7 ✓8] · fuegos 3.0 · al calor 93% · apagados 3.6 · robado 266/perdido 144 · ingreso 3749 · sobran 691
+  frío 0.8 s SIN apoyo            0/10 · vidas 0.0 · [✗o5 ✗o5 ✗o5 ✗o6 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o6] · fuegos 0.0 · al calor 36% · apagados 0.0 · robado 9/perdido 9 · ingreso 753 · sobran 74
+  frío 1.2 s                     10/10 · vidas 8.6 · [✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓7 ✓9 ✓7] · fuegos 3.0 · al calor 100% · apagados 2.6 · robado 289/perdido 123 · ingreso 3769 · sobran 774
+  frío 1.2 s SIN apoyo            0/10 · vidas 0.0 · [✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5] · fuegos 0.0 · al calor 72% · apagados 0.0 · ingreso 706 · sobran 36
+  regla «a la mitad» (P1)        10/10 · vidas 6.8 · [✓4 ✓4 ✓4 ✓7 ✓9 ✓9 ✓4 ✓9 ✓9 ✓9] · fuegos 3.0 · al calor 99% · apagados 3.2 · robado 289/perdido 156 · ingreso 3739 · sobran 710
+  regla «a la mitad» SIN apoyo    0/10 · vidas 0.0 · [✗o4 ✗o5 ✗o3 ✗o4 ✗o4 ✗o4 ✗o3 ✗o4 ✗o4 ✗o5] · fuegos 0.0 · al calor 42% · apagados 0.0 · ingreso 571 · sobran 47
+                                  daño: lince 34% (fría 0%) · vigia 25% (fría 3%) · lanzasardinas 24% (fría 4%) · zarpas 11% (fría 7%) · maullador 6% (fría 5%) · fogonera 0%
+  -- robustez: otras heurísticas del bot (equilibrada con apoyo) --
+  coldPow = 1                     4/10 · vidas 0.4 · [✗o11 ✗o11 ✗o11 ✓1 ✗o11 ✓1 ✗o10 ✗o10 ✓1 ✓1] · fuegos 3.0 · al calor 82% · apagados 4.2 · robado 301/perdido 184 · ingreso 2816 · sobran 276
+  coldPow = 2                    10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 100% · apagados 2.8 · robado 304/perdido 170 · ingreso 3746 · sobran 703
+  risk = 0.5                     10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  risk = 1                       10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  wFree = 0.5                     7/10 · vidas 3.5 · [✓1 ✗o10 ✗o10 ✓7 ✓6 ✓5 ✗o10 ✓6 ✓9 ✓1] · fuegos 3.0 · al calor 91% · apagados 3.0 · robado 258/perdido 176 · ingreso 3219 · sobran 452
+  wFree = 1.5                    10/10 · vidas 4.2 · [✓4 ✓4 ✓4 ✓7 ✓1 ✓1 ✓4 ✓8 ✓1 ✓8] · fuegos 3.0 · al calor 100% · apagados 4.4 · robado 367/perdido 213 · ingreso 3693 · sobran 505
+  upMin = 0                      10/10 · vidas 4.2 · [✓4 ✓4 ✓4 ✓7 ✓1 ✓1 ✓4 ✓8 ✓1 ✓8] · fuegos 3.0 · al calor 100% · apagados 4.4 · robado 368/perdido 213 · ingreso 3692 · sobran 458
+  upMin = 40                     10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  emberBonus = 0                 10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+  emberBonus = 80                10/10 · vidas 7.9 · [✓9 ✓9 ✓9 ✓8 ✓7 ✓7 ✓9 ✓7 ✓7 ✓7] · fuegos 3.0 · al calor 99% · apagados 3.0 · robado 299/perdido 167 · ingreso 3745 · sobran 705
+
+=== 14. El Silo [roedores] · capítulo 4, referencia · 12 oleadas · 314 enemigos · 300 iniciales ===
+  equilibrada                    10/10 · vidas 8.3 · [✓9 ✓9 ✓9 ✓9 ✓8 ✓8 ✓8 ✓7 ✓9 ✓7] · robado 389/perdido 6 · ingreso 2993 · sobran 412
+  agresiva                        0/10 · vidas 0.0 · [✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8 ✗o8] · robado 241/perdido 145 · ingreso 1014 · sobran 92
+  soloBasicas                     0/10 · vidas 0.0 · [✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12 ✗o12] · robado 803/perdido 311 · ingreso 2638 · sobran 827
+  perezosa                        0/10 · vidas 0.0 · [✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2] · ingreso 404 · sobran 254
+
+=== 15. La Acequia Helada [roedores] · 12 oleadas · 398 enemigos · vida ×1.35 · 330 iniciales · frío +0.5 s → +1 s desde la oleada 3 ===
+  equilibrada                    10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 94% · apagados 5.7 · robado 307/perdido 75 · ingreso 3776 · sobran 720
+                                  vidas perdidas por oleada: o5: peludo 1.4 | o10: siames 0.2
+                                  daño: jerbo 33% (fría 0%) · bombardero 27% (fría 20%) · hondera 21% (fría 5%) · puas 17% (fría 16%) · silbadora 3% (fría 9%) · atizadora 0%
+  agresiva                        0/10 · vidas 0.0 · [✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7 ✗o7] · fuegos 2.0 · al calor 84% · apagados 2.0 · robado 23/perdido 0 · ingreso 887 · sobran 79
+  soloBasicas                     0/10 · vidas 0.0 · [✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5 ✗o5] · fuegos 0.0 · al calor 86% · apagados 0.0 · ingreso 796 · sobran 46
+  perezosa                        0/10 · vidas 0.0 · [✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2 ✗o2] · fuegos 0.0 · al calor 100% · apagados 0.0 · ingreso 400 · sobran 250
+  equilibrada SIN apoyo           0/10 · vidas 0.0 · [✗o6 ✗o6 ✗o4 ✗o5 ✗o5 ✗o6 ✗o6 ✗o5 ✗o6 ✗o6] · fuegos 0.0 · al calor 63% · apagados 0.0 · robado 45/perdido 12 · ingreso 806 · sobran 105
+                                  vidas perdidas por oleada: o2: callejero 0.3 | o3: callejero 1.6, cazador 2.6 | o4: siames 0.5 | o5: peludo 1.8, montes 0.5 | o6: montes 0.7, cazador 0.1, siames 0.9
+                                  daño: hondera 39% (fría 0%) · puas 34% (fría 50%) · bombardero 20% (fría 100%) · silbadora 8% (fría 100%)
+  -- la nieve --
+  sin nieve (no apagan)          10/10 · vidas 8.6 · [✓9 ✓9 ✓8 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓6] · fuegos 3.0 · al calor 99% · apagados 0.0 · robado 329/perdido 65 · ingreso 3800 · sobran 839
+  fuego siempre pegado al camino 10/10 · vidas 6.4 · [✓6 ✓9 ✓6 ✓6 ✓7 ✓6 ✓6 ✓6 ✓6 ✓6] · fuegos 3.0 · al calor 96% · apagados 10.2 · robado 330/perdido 86 · ingreso 3755 · sobran 800
+  prudente (su calor nunca toca) 10/10 · vidas 7.5 · [✓4 ✓9 ✓7 ✓9 ✓7 ✓7 ✓9 ✓5 ✓9 ✓9] · fuegos 3.0 · al calor 99% · apagados 0.0 · robado 319/perdido 75 · ingreso 3766 · sobran 802
+  atenta (1.er apagado → rojo vivo) 10/10 · vidas 5.0 · [✓4 ✓4 ✓6 ✓5 ✓4 ✓5 ✓9 ✓4 ✓5 ✓4] · fuegos 3.0 · al calor 98% · apagados 1.8 · robado 435/perdido 173 · ingreso 3726 · sobran 578
+  -- el hielo, el calor y el gasto --
+  hielo no construible            9/10 · vidas 6.7 · [✓3 ✓9 ✓9 ✓6 ✗o11 ✓9 ✓7 ✓7 ✓8 ✓9] · fuegos 3.0 · al calor 93% · apagados 7.1 · robado 343/perdido 161 · ingreso 3651 · sobran 556
+  coloca sin mirar el calor       0/10 · vidas 0.0 · [✗o6 ✗o6 ✗o5 ✗o7 ✗o6 ✗o7 ✗o6 ✗o7 ✗o5 ✗o5] · fuegos 2.0 · al calor 37% · apagados 1.5 · robado 26/perdido 18 · ingreso 829 · sobran 46
+  gastadora (plan más largo)     10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 94% · apagados 5.7 · robado 220/perdido 75 · ingreso 3776 · sobran 77
+  cap. 4 gastadora (ref.)        10/10 · vidas 8.3 · [✓9 ✓9 ✓9 ✓9 ✓8 ✓8 ✓8 ✓7 ✓9 ✓7] · robado 389/perdido 6 · ingreso 2993 · sobran 47
+  -- vidas que se arrastran --
+  llega con 6                    10/10 · vidas 4.4 · [✓4 ✓4 ✓4 ✓6 ✓4 ✓4 ✓6 ✓4 ✓6 ✓2] · fuegos 3.0 · al calor 94% · apagados 5.7 · robado 307/perdido 75 · ingreso 3776 · sobran 720
+  cap. 4 llega con 6 (ref.)      10/10 · vidas 5.3 · [✓6 ✓6 ✓6 ✓6 ✓5 ✓5 ✓5 ✓4 ✓6 ✓4] · robado 389/perdido 6 · ingreso 2993 · sobran 412
+  llega con 4                     9/10 · vidas 2.4 · [✓2 ✓2 ✓2 ✓4 ✓2 ✓2 ✓4 ✓2 ✓4 ✗o10] · fuegos 3.0 · al calor 94% · apagados 5.5 · robado 295/perdido 73 · ingreso 3617 · sobran 671
+  cap. 4 llega con 4 (ref.)      10/10 · vidas 3.3 · [✓4 ✓4 ✓4 ✓4 ✓3 ✓3 ✓3 ✓2 ✓4 ✓2] · robado 389/perdido 6 · ingreso 2993 · sobran 412
+  llega con 3                     9/10 · vidas 1.5 · [✓1 ✓1 ✓1 ✓3 ✓1 ✓1 ✓3 ✓1 ✓3 ✗o10] · fuegos 3.0 · al calor 94% · apagados 5.5 · robado 295/perdido 73 · ingreso 3617 · sobran 671
+  cap. 4 llega con 3 (ref.)      10/10 · vidas 2.3 · [✓3 ✓3 ✓3 ✓3 ✓2 ✓2 ✓2 ✓1 ✓3 ✓1] · robado 389/perdido 6 · ingreso 2993 · sobran 412
+  -- sensibilidad --
+  vida ×1.25                     10/10 · vidas 9.0 · [✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9 ✓9] · fuegos 3.0 · al calor 94% · apagados 5.6 · robado 254/perdido 65 · ingreso 3804 · sobran 758
+  vida ×1.45                      8/10 · vidas 4.7 · [✓6 ✓6 ✓6 ✓4 ✓5 ✓6 ✓8 ✓6 ✗o11 ✗o11] · fuegos 3.0 · al calor 93% · apagados 5.8 · robado 290/perdido 120 · ingreso 3455 · sobran 562
+  frío 0.8 s                     10/10 · vidas 7.4 · [✓9 ✓7 ✓5 ✓8 ✓7 ✓8 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 89% · apagados 5.7 · robado 321/perdido 74 · ingreso 3778 · sobran 733
+  frío 0.8 s SIN apoyo            0/10 · vidas 0.0 · [✗o8 ✗o7 ✗o5 ✗o8 ✗o5 ✗o8 ✗o8 ✗o8 ✗o8 ✗o6] · fuegos 0.0 · al calor 51% · apagados 0.0 · robado 85/perdido 63 · ingreso 1100 · sobran 63
+  frío 1.2 s                      8/10 · vidas 4.8 · [✓7 ✗o11 ✗o11 ✓5 ✓2 ✓7 ✓5 ✓7 ✓9 ✓6] · fuegos 3.0 · al calor 97% · apagados 5.7 · robado 421/perdido 176 · ingreso 3451 · sobran 507
+  frío 1.2 s SIN apoyo            0/10 · vidas 0.0 · [✗o5 ✗o5 ✗o5 ✗o6 ✗o6 ✗o6 ✗o5 ✗o5 ✗o6 ✗o5] · fuegos 0.0 · al calor 89% · apagados 0.0 · robado 27/perdido 9 · ingreso 773 · sobran 60
+  regla «a la mitad» (P1)         3/10 · vidas 1.5 · [✗o10 ✗o10 ✓1 ✓9 ✓5 ✗o10 ✗o11 ✗o10 ✗o11 ✗o10] · fuegos 3.0 · al calor 94% · apagados 5.2 · robado 278/perdido 130 · ingreso 2623 · sobran 233
+  regla «a la mitad» SIN apoyo    0/10 · vidas 0.0 · [✗o4 ✗o4 ✗o5 ✗o4 ✗o4 ✗o6 ✗o5 ✗o5 ✗o5 ✗o4] · fuegos 0.0 · al calor 65% · apagados 0.0 · ingreso 640 · sobran 43
+                                  daño: jerbo 29% (fría 0%) · hondera 25% (fría 5%) · bombardero 22% (fría 22%) · puas 21% (fría 16%) · silbadora 4% (fría 10%) · atizadora 0%
+  -- robustez: otras heurísticas del bot (equilibrada con apoyo) --
+  coldPow = 1                     6/10 · vidas 4.2 · [✓9 ✗o8 ✓4 ✓8 ✓6 ✗o8 ✓9 ✓6 ✗o8 ✗o8] · fuegos 2.6 · al calor 81% · apagados 4.6 · robado 274/perdido 109 · ingreso 2821 · sobran 432
+  coldPow = 2                    10/10 · vidas 6.7 · [✓5 ✓7 ✓7 ✓9 ✓7 ✓5 ✓7 ✓7 ✓9 ✓4] · fuegos 3.0 · al calor 98% · apagados 4.9 · robado 231/perdido 72 · ingreso 3767 · sobran 822
+  risk = 0.5                     10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 94% · apagados 6.4 · robado 365/perdido 75 · ingreso 3788 · sobran 790
+  risk = 1                       10/10 · vidas 6.7 · [✓6 ✓6 ✓6 ✓9 ✓7 ✓6 ✓8 ✓6 ✓6 ✓7] · fuegos 3.0 · al calor 96% · apagados 10.2 · robado 292/perdido 86 · ingreso 3753 · sobran 765
+  wFree = 0.5                    10/10 · vidas 7.6 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓9 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 93% · apagados 5.1 · robado 279/perdido 73 · ingreso 3778 · sobran 745
+  wFree = 1.5                    10/10 · vidas 7.2 · [✓7 ✓7 ✓5 ✓7 ✓7 ✓7 ✓9 ✓7 ✓9 ✓7] · fuegos 3.0 · al calor 96% · apagados 5.4 · robado 452/perdido 119 · ingreso 3763 · sobran 669
+  upMin = 0                      10/10 · vidas 7.4 · [✓7 ✓7 ✓5 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓7] · fuegos 3.0 · al calor 96% · apagados 6.1 · robado 447/perdido 114 · ingreso 3767 · sobran 633
+  upMin = 40                     10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 93% · apagados 4.8 · robado 222/perdido 73 · ingreso 3775 · sobran 756
+  emberBonus = 0                 10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 93% · apagados 5.9 · robado 304/perdido 75 · ingreso 3776 · sobran 765
+  emberBonus = 80                10/10 · vidas 7.4 · [✓7 ✓7 ✓7 ✓9 ✓7 ✓7 ✓9 ✓7 ✓9 ✓5] · fuegos 3.0 · al calor 94% · apagados 5.7 · robado 307/perdido 75 · ingreso 3776 · sobran 720
