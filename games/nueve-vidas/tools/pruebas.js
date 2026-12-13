@@ -144,6 +144,29 @@ prueba('frenos: en partida, tres Maulladores de niveles 3, 2 y 1 sobre el mismo 
   assert.ok(new Set(applied.map((a) => a.factor)).size === 3, 'la prueba necesita que le lleguen los tres frenos');
 });
 
+/* ---------------------------------------------------------- cuerpo a cuerpo */
+prueba('cuerpo a cuerpo: dos luchadores enfrentados no gastan su zarpazo en el mismo enemigo', () => {
+  const g = new TD.Game(level('jardin-olvidado'), { rng: TD.util.rng(1) });
+  g.cans = 1e6;
+  // Uno a cada lado del camino: quedan listos en el mismo tick. Cuando el daño caía al aterrizar,
+  // el segundo saltaba siempre sobre una presa ya muerta y la pareja rendía como una sola unidad.
+  const a = g.build('zarpas', 6, 1), b = g.build('zarpas', 6, 3);
+  assert.ok(a && b, 'no se pudieron construir los dos Zarpas');
+  const dealt = new Map([[a, 0], [b, 0]]);
+  let pounces = 0;
+  const onEvent = g.onEvent;
+  g.onEvent = (type, ...rest) => { if (type === 'pounce') pounces++; return onEvent && onEvent.call(g, type, ...rest); };
+  const wrap = (e) => { const td = e.takeDamage.bind(e); e.takeDamage = (n, o) => { const hp = e.hp; const r = td(n, o); if (o && dealt.has(o.source)) dealt.set(o.source, dealt.get(o.source) + (hp - Math.max(0, e.hp))); return r; }; };
+  for (let i = 0; i < 40 * 60; i++) {
+    if (i % 30 === 0 && i < 20 * 60) wrap(g.spawnEnemy('raton', 0, 0));
+    g.update(1 / 60);
+  }
+  assert.ok(pounces >= 10, `la prueba necesita saltos; hubo ${pounces}`);
+  assert.ok(dealt.get(a) > 0 && dealt.get(b) > 0, `daño por unidad: ${dealt.get(a)} y ${dealt.get(b)}`);
+  const lo = Math.min(dealt.get(a), dealt.get(b)), hi = Math.max(dealt.get(a), dealt.get(b));
+  assert.ok(lo >= hi * 0.5, `una hace casi todo el trabajo: ${dealt.get(a)} y ${dealt.get(b)}`);
+});
+
 /* -------------------------------------------------------------- registro */
 const testEnemy = (extra) => ({ id: 'prueba-enemigo', faction: 'roedores', hp: 10, speed: 1, ...extra });
 const testTower = (lv) => ({ id: 'prueba-unidad', faction: 'gatos', cost: 10, attack: 'pulse', levels: [{ damage: 1, range: 2, rate: 1, ...lv }] });
