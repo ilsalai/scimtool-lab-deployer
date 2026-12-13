@@ -99,8 +99,13 @@
       const def = TD.enemies[id];
       if (!def) throw new Error(`No existe el enemigo "${id}"`);
       const e = new TD.Enemy(this, def, pathIndex, startDist, extra);
-      // El eco pesa según el nivel: más duro cuanto más avanzada la campaña.
-      if (def.echoTemplate) { const k = 1 + 0.45 * ((this.level.difficulty || 1) - 1); e.maxHp *= k; e.hp = e.maxHp; }
+      // El eco pesa según el nivel: más duro cuanto más avanzada la campaña (×1 con una patita, ×2,8 con cinco).
+      // Se acota aquí también: un nivel armado a mano, sin pasar por el registro, no debe dar un eco inmortal.
+      if (def.echoTemplate) {
+        const d = Number.isFinite(this.level.difficulty) ? Math.min(5, Math.max(1, this.level.difficulty)) : 1;
+        e.maxHp *= 1 + 0.45 * (d - 1);
+        e.hp = e.maxHp;
+      }
       this.enemies.push(e);
       this.emit('spawn', e);
       return e;

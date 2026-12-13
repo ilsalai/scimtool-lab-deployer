@@ -12,24 +12,45 @@
   TD.enemies = {};
   TD.factions = {};
 
+  /** Lo que el registro rechaza se lanza y además se anota aquí: los datos se cargan antes que la
+   *  interfaz, y sin la nota el motivo solo quedaría en la consola (js/main.js la muestra en pantalla). */
+  TD.contentErrors = [];
+  function problem(message) {
+    TD.contentErrors.push(message);
+    return new Error(message);
+  }
+
+  /** Una duración válida: un número finito de segundos, mayor que 0. */
+  const secs = (v) => Number.isFinite(v) && v > 0;
+
   TD.registerFaction = function (def) {
-    if (!def || !def.id) throw new Error('registerFaction: la facción necesita un id');
+    if (!def || !def.id) throw problem('registerFaction: la facción necesita un id');
     TD.factions[def.id] = def;
     return def;
   };
 
   TD.registerEnemy = function (def) {
-    if (!def || !def.id) throw new Error('registerEnemy: el enemigo necesita un id');
-    if (!def.faction) throw new Error(`registerEnemy: "${def.id}" necesita "faction" (a qué bando pertenece)`);
+    if (!def || !def.id) throw problem('registerEnemy: el enemigo necesita un id');
+    if (!def.faction) throw problem(`registerEnemy: "${def.id}" necesita "faction" (a qué bando pertenece)`);
     for (const k of ['hp', 'speed']) {
-      if (!(Number.isFinite(def[k]) && def[k] > 0)) throw new Error(`registerEnemy: "${def.id}" necesita "${k}" (un número mayor que 0)`);
+      if (!(Number.isFinite(def[k]) && def[k] > 0)) throw problem(`registerEnemy: "${def.id}" necesita "${k}" (un número mayor que 0)`);
     }
     // Ladrones: lo que roban y su paso cargado tienen que ser números positivos.
     for (const k of ['steals', 'speedLoaded']) {
-      if (def[k] != null && !(Number.isFinite(def[k]) && def[k] > 0)) throw new Error(`registerEnemy: "${def.id}" tiene "${k}" inválido (un número mayor que 0)`);
+      if (def[k] != null && !(Number.isFinite(def[k]) && def[k] > 0)) throw problem(`registerEnemy: "${def.id}" tiene "${k}" inválido (un número mayor que 0)`);
     }
-    if (def.lives != null && !(Number.isFinite(def.lives) && def.lives >= 0)) throw new Error(`registerEnemy: "${def.id}" tiene "lives" inválido (un número desde 0)`);
-    if (def.lives === 0 && def.steals == null) throw new Error(`registerEnemy: "${def.id}" tiene "lives: 0" pero no roba: un enemigo que no quita vidas tiene que ser ladrón ("steals")`);
+    if (def.lives != null && !(Number.isFinite(def.lives) && def.lives >= 0)) throw problem(`registerEnemy: "${def.id}" tiene "lives" inválido (un número desde 0)`);
+    if (def.lives === 0 && def.steals == null) throw problem(`registerEnemy: "${def.id}" tiene "lives: 0" pero no roba: un enemigo que no quita vidas tiene que ser ladrón ("steals")`);
+    // Ocultarse e invocar van por temporizador: sin tiempos válidos el enemigo queda oculto para siempre o invoca en cada cuadro.
+    if (def.hide != null && !(typeof def.hide === 'object' && secs(def.hide.up) && secs(def.hide.down))) {
+      throw problem(`registerEnemy: "${def.id}" tiene "hide" inválido: necesita "up" y "down" (segundos visible y oculto, mayores que 0)`);
+    }
+    if (def.summon != null) {
+      const s = def.summon;
+      if (typeof s !== 'object' || typeof s.enemy !== 'string' || !s.enemy) throw problem(`registerEnemy: "${def.id}" tiene "summon" inválido: necesita "enemy" (el id de a quién invoca)`);
+      if (!secs(s.every)) throw problem(`registerEnemy: "${def.id}" tiene "summon" inválido: necesita "every" (segundos entre invocaciones, mayor que 0)`);
+      if (!(Number.isInteger(s.count) && s.count >= 1)) throw problem(`registerEnemy: "${def.id}" tiene "summon" inválido: necesita "count" (cuántos invoca cada vez, un entero desde 1)`);
+    }
     // Valores por defecto seguros: sin ellos las vidas o la moneda acabarían en NaN.
     if (!Number.isFinite(def.lives)) def.lives = def.steals != null ? 0 : 1;
     if (!Number.isFinite(def.reward)) def.reward = 0;
@@ -40,17 +61,22 @@
   };
 
   TD.registerTower = function (def) {
-    if (!def || !def.id) throw new Error('registerTower: la unidad necesita un id');
-    if (!def.faction) throw new Error(`registerTower: "${def.id}" necesita "faction" (a qué bando pertenece)`);
+    if (!def || !def.id) throw problem('registerTower: la unidad necesita un id');
+    if (!def.faction) throw problem(`registerTower: "${def.id}" necesita "faction" (a qué bando pertenece)`);
     if (!Array.isArray(def.levels) || !def.levels.length) {
-      throw new Error(`registerTower: "${def.id}" necesita al menos un nivel en "levels"`);
+      throw problem(`registerTower: "${def.id}" necesita al menos un nivel en "levels"`);
     }
-    if (!Number.isFinite(def.cost)) throw new Error(`registerTower: "${def.id}" necesita "cost" (precio)`);
+    if (!Number.isFinite(def.cost)) throw problem(`registerTower: "${def.id}" necesita "cost" (precio)`);
     def.levels.forEach((l, i) => {
       for (const k of ['damage', 'range', 'rate']) {
-        if (!Number.isFinite(l[k]) || (k !== 'damage' && l[k] <= 0)) throw new Error(`registerTower: "${def.id}", nivel ${i + 1}: falta "${k}" o no es un número válido`);
+        if (!Number.isFinite(l[k]) || (k !== 'damage' && l[k] <= 0)) throw problem(`registerTower: "${def.id}", nivel ${i + 1}: falta "${k}" o no es un número válido`);
       }
-      if (i > 0 && !Number.isFinite(l.cost)) throw new Error(`registerTower: "${def.id}", nivel ${i + 1}: falta "cost" (precio de la mejora)`);
+      if (i > 0 && !Number.isFinite(l.cost)) throw problem(`registerTower: "${def.id}", nivel ${i + 1}: falta "cost" (precio de la mejora)`);
+      // "slow" es una fracción, no un porcentaje: con 1 o más el enemigo se congela o camina hacia atrás.
+      if (l.slow != null && !(Number.isFinite(l.slow) && l.slow >= 0 && l.slow < 1)) throw problem(`registerTower: "${def.id}", nivel ${i + 1}: "slow" inválido (la fracción de velocidad que quita: de 0 a menos de 1; 0.4 es un 40 %)`);
+      if (l.slowDuration != null && !secs(l.slowDuration)) throw problem(`registerTower: "${def.id}", nivel ${i + 1}: "slowDuration" inválido (segundos, mayor que 0)`);
+      // Sin duración, el freno dura 2 s (lo que asume Tower); se anota aquí para que el panel de la unidad lo muestre.
+      if (l.slow && l.slowDuration == null) l.slowDuration = 2;
     });
     TD.towers[def.id] = def;
     if (!TD.towerOrder.includes(def.id)) TD.towerOrder.push(def.id);
@@ -58,12 +84,16 @@
   };
 
   TD.registerLevel = function (def) {
-    if (!def || !def.id) throw new Error('registerLevel: el nivel necesita un id');
-    if (TD.levels.some((l) => l.id === def.id)) throw new Error(`registerLevel: ya existe un nivel con id "${def.id}"`);
-    if (!def.faction) throw new Error(`registerLevel: el nivel "${def.id}" necesita "faction" ('gatos' o 'roedores')`);
+    if (!def || !def.id) throw problem('registerLevel: el nivel necesita un id');
+    if (TD.levels.some((l) => l.id === def.id)) throw problem(`registerLevel: ya existe un nivel con id "${def.id}"`);
+    if (!def.faction) throw problem(`registerLevel: el nivel "${def.id}" necesita "faction" ('gatos' o 'roedores')`);
     if (!def.name) def.name = def.id;
+    // Las patitas de la ficha y la vida del eco salen de aquí (ver Game.spawnEnemy).
+    if (def.difficulty != null && !(Number.isFinite(def.difficulty) && def.difficulty >= 1 && def.difficulty <= 5)) {
+      throw problem(`registerLevel: el nivel "${def.id}" tiene "difficulty" inválido (un número de 1 a 5)`);
+    }
     if (!Array.isArray(def.waves) || !def.waves.length) {
-      throw new Error(`registerLevel: el nivel "${def.id}" necesita al menos una oleada en "waves"`);
+      throw problem(`registerLevel: el nivel "${def.id}" necesita al menos una oleada en "waves"`);
     }
     // Sin "order", el nivel va al final de la campaña de su bando (o al final de todo si es el primero).
     if (def.order == null) {

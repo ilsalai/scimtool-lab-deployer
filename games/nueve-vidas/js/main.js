@@ -19,7 +19,7 @@
     ov.classList.remove('hidden');
     ov.innerHTML = `<section class="screen"><h2>Hay un problema en el contenido del juego</h2>
       <p class="lead">${String(err && err.message ? err.message : err).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>
-      <p class="hint">Revisa el archivo del nivel o de la unidad que acabas de tocar. El mapa debe tener filas del mismo largo, una sola E, al menos una S y un camino de # que las una.</p>
+      <p class="hint">Revisa el archivo del nivel, de la unidad o del enemigo que acabas de tocar. El mapa debe tener filas del mismo largo, una sola E, al menos una S y un camino de # que las una.</p>
       <p class="hint">Si el problema viene de una partida guardada dañada, puedes borrarla y empezar de cero.</p>
       <div class="btn-row"><button class="btn danger" id="fatal-reset">Borrar partida guardada y recargar</button></div></section>`;
     const btn = document.getElementById('fatal-reset');
@@ -32,6 +32,9 @@
   /** Arranca la interfaz. `hot` es lo que la página guardó antes de una recarga por una versión nueva (solo en claude.ai). */
   function start(hot) {
     try {
+      // Lo que el registro rechazó mientras se cargaban los datos solo quedó en la consola: se muestra aquí.
+      const rejected = TD.contentErrors || [];
+      if (rejected.length) throw new Error(rejected[0] + (rejected.length > 1 ? ` (y ${rejected.length - 1} más: están en la consola)` : ''));
       if (!TD.levels.length) throw new Error('No hay niveles cargados. Agrega los <script> de js/levels/ en index.html.');
       // Construir cada nivel una vez detecta mapas rotos o enemigos inexistentes antes de jugar.
       for (const lv of TD.levels) new TD.Game(lv);

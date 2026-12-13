@@ -45,9 +45,11 @@ Documentos: la historia completa está en [TRAMA.md](TRAMA.md) y el diseño del 
 | `+` / `-` | velocidad ×1 ×2 ×3 |
 | `M` | sonido |
 
-En pantalla táctil, el primer toque muestra el alcance y el segundo coloca. El progreso se guarda
-solo en el navegador (`localStorage`). En el menú de pausa se elige la calidad de los efectos
-visuales; si el equipo va lento, baja sola.
+En pantalla táctil, el primer toque muestra el alcance y el segundo coloca; en un teléfono se
+juega en horizontal. El progreso se guarda en el navegador (`localStorage`) y, cuando el juego corre
+como artefacto de claude.ai, también en la nube: la partida sigue al jugador del teléfono a la
+computadora. En el menú de pausa se eligen la calidad de los efectos visuales (si el equipo va
+lento, baja sola), el sonido, la música y la sacudida de los golpes.
 
 ## Estructura
 
@@ -57,7 +59,8 @@ games/nueve-vidas/
 ├── css/style.css
 ├── js/
 │   ├── util.js             utilidades y TD.TILE (tamaño lógico de casilla)
-│   ├── registry.js         TD.registerLevel / registerTower / registerEnemy / registerFaction, TD.g()
+│   ├── registry.js         TD.registerLevel / registerTower / registerEnemy / registerFaction, TD.g();
+│   │                       valida el contenido al cargarlo
 │   ├── data/
 │   │   ├── factions.js     los dos bandos, nombres, aspectos y textos de la historia
 │   │   ├── enemies.js      bestiario (roedores y gatos, ladrones, ecos, jefes)
@@ -69,24 +72,36 @@ games/nueve-vidas/
 │   ├── campaign.js         personaje, Rueda, vidas pasadas, progreso y Crónica (localStorage)
 │   ├── pixel.js            motor de pixel art: rampas de color, formas sombreadas, contorno, ruido
 │   ├── sprites.js          especies (sentadas y caminando), asientos, proyectiles y escenario
+│   ├── poses.js            las unidades en el tablero: postura, equipo y mejoras que se ven
 │   ├── terrain.js          temas visuales y pintor de terreno píxel a píxel, con margen decorativo
 │   ├── art.js              retratos de sprites para la interfaz
 │   ├── render.js           renderizador HD-2D: sombras, luz, brillos, partículas, desenfoque
+│   ├── anim.js             animación de combate: anticipación, salto, estampón, retroceso, sacudida
 │   ├── audio.js            efectos sintetizados con WebAudio
+│   ├── music.js            música procedural: un estilo por bando y capas que suben con la oleada
 │   ├── ui.js               pantallas, HUD, tienda, panel de unidad
+│   ├── nube.js             partida en la nube; solo hace algo dentro de claude.ai
 │   └── main.js             arranque y validación del contenido
 └── tools/
     ├── sprites.html        hoja con todos los sprites ampliados, para revisar el arte
+    ├── unidades.html       cada unidad en sus tres niveles y en sus cuadros de ataque
+    ├── pruebas.js          pruebas del motor (Node, sin navegador)
     ├── simulate.js         simulador de balance (Node, sin navegador)
-    └── smoke.mjs           prueba de humo con Chromium (Playwright)
+    ├── smoke.mjs           prueba de humo con Chromium (Playwright)
+    ├── galeria.mjs         capturas de la hoja de sprites y de cada nivel a mitad de una oleada
+    ├── combate.mjs         fotos de los cuadros de un ataque, para revisar la animación
+    └── artefacto.mjs       arma la página que se publica como artefacto de claude.ai
 ```
+
+El motor (`map.js`, `entities.js`, `game.js`, `campaign.js`, `registry.js`, `data/` y `levels/`) no
+toca el DOM: emite eventos que la interfaz y el sonido interpretan, y por eso corre igual en Node.
 
 ## Agregar un nivel
 
 1. Copia `js/levels/_plantilla.js` como `js/levels/NN-mi-nivel.js` (los números solo ordenan los archivos).
-2. Edita `id`, `faction` (`'gatos'` o `'roedores'`), `name`, `theme`, `intro`, `outro`, `startCans`, `towers`, el **mapa** y las **oleadas**.
+2. Edita `id`, `faction` (`'gatos'` o `'roedores'`), `name`, `difficulty`, `theme`, `intro`, `outro`, `startCans`, `towers`, el **mapa** y las **oleadas**. `difficulty` va de 1 a 5: son las patitas de la ficha y también cuánto aguanta el eco (su vida va de ×1 a ×2,8).
 3. Agrega la línea `<script src="js/levels/NN-mi-nivel.js"></script>` en `index.html`, junto a los demás niveles.
-4. Abre el juego. Si el mapa tiene un error (filas de distinto largo, sin `E`, camino cortado…) lo verás en pantalla con el motivo.
+4. Abre el juego. Si el nivel tiene un error (filas de distinto largo, sin `E`, camino cortado, un enemigo que no existe…) lo verás en pantalla con el motivo.
 
 El mapa es un dibujo: un string por fila, todas del mismo largo.
 
@@ -133,6 +148,11 @@ Temas disponibles (cualquier nivel puede usar cualquiera):
 | `tejado` | tejas y canaletas, anochecer |
 | `patio` | hormigón y asfalto, noche con lluvia |
 | `silo` | grano y tablones, interior de luz cálida |
+| `invierno` | nieve, sendero pisado y agua congelada; el escenario amanece nevado |
+
+`invierno` espera al capítulo 5: ya funciona, pero ningún nivel lo usa todavía. Lo mismo pasa con
+`watchers`, un campo opcional del nivel que sienta perros a mirar desde el borde de arriba a partir
+de una oleada (no atacan). La plantilla explica ese y los demás campos opcionales.
 
 Para probar un nivel directamente: `index.html?nivel=mi-nivel`. Con `index.html?dev` se
 desbloquean todos los niveles y aparece un botón para cambiar de bando.
@@ -142,27 +162,59 @@ desbloquean todos los niveles y aparece un botón para cambiar de bando.
 - **Enemigos**: `js/data/enemies.js`. Campos documentados en el encabezado. `hide` lo oculta por
   ratos; `summon` invoca refuerzos; `steals` lo vuelve ladrón; `boss` y `lastWords` hacen un jefe.
 - **Unidades**: `js/data/towers.js`. Cuatro tipos de ataque (`projectile`, `lob`, `melee`, `pulse`),
-  tres niveles de mejora y un `role`.
+  tres niveles de mejora y un `role`. La receta `art` dice cómo se ve en el tablero: la postura
+  (`pose`), el equipo (`gear`: honda, garras, megáfono, catapulta, cerbatana…) y los adornos que
+  aparecen con las mejoras (bufanda, casco, gafas, capa). La dibuja `js/poses.js`; abre
+  `tools/unidades.html` para ver cada unidad en sus tres niveles y en sus cuadros de ataque.
 - **Aspecto**: `js/sprites.js` → `SPECIES`. Cada especie es una lista de colores y rasgos, y se
   dibuja sola en las dos poses. Abre `tools/sprites.html` para verla ampliada mientras la ajustas.
 - **Tema visual**: `js/terrain.js` → `THEMES`. Paleta, textura del suelo y del camino, escenario
-  del margen y ambiente de luz (`mood`): color ambiente, sol, sombras, rayos, partículas.
+  del margen y ambiente de luz (`mood`): color ambiente, sol, sombras, rayos, partículas. Con
+  `music` el tema elige su propia música en vez de la del bando.
+- **Música**: `js/music.js` → `STYLES`. Cada estilo es una tonalidad, una progresión, un tempo y
+  unos instrumentos; las nueve notas de la Rueda suenan en todos.
 - **Historia**: `js/data/factions.js` (relatos de cada vida, la novena, el despertar, los ecos) y
-  el campo `outro` de cada nivel. Las reglas de tono están en [TRAMA.md](TRAMA.md).
+  el campo `outro` de cada nivel. Las reglas de tono están en [TRAMA.md](TRAMA.md). El personaje
+  nace concordando con su nombre: los nombres que se leen con un género van en `nameGender` y cada
+  aspecto puede traer la forma para ese género (`f` o `m`), así «Frida» es una gata y «Romeo», un
+  gato. Los relatos, en cambio, no le ponen género a quien juega.
+
+El registro (`js/registry.js`) revisa todo esto al cargar y explica en pantalla lo que rompería la
+partida: un enemigo sin vida, un `hide` sin tiempos, un `slow` escrito como porcentaje, una
+`difficulty` fuera de rango.
 
 ## Herramientas
 
 ```bash
+node tools/pruebas.js             # pruebas del motor: frenos, registro, ecos, guardados, personaje
 node tools/simulate.js            # juega todos los niveles con un bot y resume victorias, vidas y robos
 node tools/simulate.js 4 --seeds 5
 node tools/simulate.js --list     # solo valida los niveles
-node tools/smoke.mjs ./capturas   # recorre el juego en Chromium y guarda capturas (requiere playwright)
+node tools/smoke.mjs ./capturas   # recorre el juego en Chromium y guarda capturas
+node tools/galeria.mjs ./capturas                    # la hoja de sprites y todos los niveles
+node tools/galeria.mjs ./capturas patio-de-carga:7   # un nivel, en la oleada 7
+node tools/combate.mjs ./capturas silo 6             # los cuadros de cada ataque, ampliados
+node tools/artefacto.mjs ./salida/nueve-vidas.html   # la página para publicar en claude.ai
 ```
 
-El simulador es la forma rápida de ver si un nivel nuevo es imposible o trivial antes de jugarlo:
-la estrategia `perezosa` (tres unidades) debería perder y la `equilibrada` debería ganar.
+`pruebas.js`, `simulate.js` y `artefacto.mjs` solo necesitan Node. `smoke.mjs`, `galeria.mjs` y
+`combate.mjs` abren el juego en Chromium y requieren Playwright (`npm i -g playwright`).
+
+- **Pruebas**: una línea por comprobación y código de salida 0 si pasan todas. Cada una vigila un
+  defecto que ya ocurrió; si arreglas otro en el motor, deja ahí su prueba.
+- **Simulador**: la forma rápida de ver si un nivel nuevo es imposible o trivial antes de jugarlo.
+  La estrategia `perezosa` (tres unidades) debería perder y la `equilibrada` debería ganar.
+- **Prueba de humo**: coloca unidades con clics de verdad, hace girar la Rueda y gana un nivel.
+  Falla si la página da un error de consola, si una unidad no queda donde se pidió o si no llega
+  a la victoria.
+- **Galería y combate**: para mirar el arte como lo ve el jugador. `tools/sprites.html` y
+  `tools/unidades.html` se abren directamente en el navegador.
 
 ## Publicar
 
 Es un sitio estático. Con GitHub Pages activado sobre la rama principal queda en
 `https://<usuario>.github.io/<repo>/games/nueve-vidas/`.
+
+También se publica como artefacto de claude.ai: `node tools/artefacto.mjs <salida.html>` escribe
+la página (claude.ai pone el esqueleto) e imprime la lista de archivos `.css` y `.js` que van a su
+lado. Ahí el juego guarda la partida en la nube, en un documento privado de cada jugador.

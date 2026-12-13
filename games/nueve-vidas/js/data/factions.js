@@ -37,19 +37,28 @@
       'Kiwi', 'Zarina', 'Bruno', 'Greta', 'Ígor', 'Luna', 'Dante', 'Frida', 'Romeo', 'Olga',
       'Nico', 'Mimi', 'Tom', 'Benito', 'Gala', 'Lolo', 'Odín', 'Pepa', 'Hugo', 'Zoe',
     ],
-    // Aspectos posibles del personaje y cómo se lo nombra.
+    // Cómo se lee cada nombre. Los que no figuran (Bigotes, Michi, Kiwi...) le quedan bien a cualquiera.
+    nameGender: {
+      m: ['Garfio', 'Tizón', 'Olivo', 'Trueno', 'Félix', 'Tigre', 'Musgo', 'Rufo', 'Simba', 'Pancho',
+        'Bruno', 'Ígor', 'Dante', 'Romeo', 'Nico', 'Tom', 'Benito', 'Lolo', 'Odín', 'Hugo'],
+      f: ['Pelusa', 'Nube', 'Canela', 'Mora', 'Ceniza', 'Lúa', 'Mancha', 'Trufa', 'Sombra', 'Chispa',
+        'Brisa', 'Zarina', 'Greta', 'Luna', 'Frida', 'Olga', 'Mimi', 'Gala', 'Pepa', 'Zoe'],
+    },
+    // Aspectos posibles del personaje y cómo se lo nombra. El nombre manda: "f" (o "m") es la forma
+    // para los nombres de ese género, así «Frida» nace gata y «Romeo», gato (ver js/campaign.js).
     looks: [
-      { look: 'tabby', label: 'gato atigrado', article: 'un' },
-      { look: 'black', label: 'gato negro de patas blancas', article: 'un' },
-      { look: 'grey', label: 'gato gris', article: 'un' },
-      { look: 'calico', label: 'gata calicó', article: 'una' },
-      { look: 'white', label: 'gato blanco', article: 'un' },
-      { look: 'siamese', label: 'gato siamés', article: 'un' },
+      { look: 'tabby', label: 'gato atigrado', article: 'un', f: { label: 'gata atigrada', article: 'una' } },
+      { look: 'black', label: 'gato negro de patas blancas', article: 'un', f: { label: 'gata negra de patas blancas', article: 'una' } },
+      { look: 'grey', label: 'gato gris', article: 'un', f: { label: 'gata gris', article: 'una' } },
+      { look: 'calico', label: 'gata calicó', article: 'una', m: { label: 'gato calicó', article: 'un' } },
+      { look: 'white', label: 'gato blanco', article: 'un', f: { label: 'gata blanca', article: 'una' } },
+      { look: 'siamese', label: 'gato siamés', article: 'un', f: { label: 'gata siamesa', article: 'una' } },
     ],
     // Texto de cada vida perdida (1ª a 8ª). La 9ª tiene su propio texto.
+    // Ninguno le pone género a quien juega («te dormiste», no «te quedaste dormido»): puede ser gato o gata.
     deaths: [
       'Un ratón te pasó entre las patas y, del susto, caíste del muro. Volviste con el orgullo herido.',
-      'Te quedaste dormido al sol. Al despertar, el camino olía a rata. Juraste no volver a cerrar los ojos.',
+      'Te dormiste al sol. Al despertar, el camino olía a rata. Juraste no volver a cerrar los ojos.',
       'Una ardilla te hizo correr hasta que el corazón dijo basta. Esta vida es más lenta... y más lista.',
       'Las ratas te rodearon en la curva. Peleaste bien. No alcanzó. Despertaste tres noches después, entre helechos.',
       'Una capibara ni siquiera te vio: te pasó por encima como una nube con patas.',
@@ -104,8 +113,15 @@
       'Mosca', 'Tapón', 'Chicle', 'Fidel', 'Perla', 'Mendrugo', 'Lupe', 'Tito', 'Nata', 'Colita',
       'Bellota', 'Raspa', 'Pancracio', 'Tila', 'Birra', 'Lenteja', 'Ñato', 'Pulga', 'Cebada', 'Quino',
     ],
+    nameGender: {
+      m: ['Roque', 'Rasguño', 'Trigo', 'Pipo', 'Tuco', 'Remache', 'Grano', 'Ñoqui', 'Pelusín', 'Cholo',
+        'Tapón', 'Chicle', 'Fidel', 'Mendrugo', 'Tito', 'Pancracio', 'Ñato', 'Quino'],
+      f: ['Pizca', 'Migaja', 'Bolita', 'Nuez', 'Semilla', 'Cuca', 'Hilacha', 'Rufina', 'Avena', 'Mosca',
+        'Perla', 'Lupe', 'Nata', 'Colita', 'Bellota', 'Raspa', 'Tila', 'Birra', 'Lenteja', 'Pulga', 'Cebada'],
+    },
+    // Rata, ardilla, hámster, marmota y jerbo se dicen igual para cualquiera; solo el ratón tiene ratona.
     looks: [
-      { look: 'mouse', label: 'ratón de campo', article: 'un' },
+      { look: 'mouse', label: 'ratón de campo', article: 'un', f: { label: 'ratona de campo', article: 'una' } },
       { look: 'rat', label: 'rata de alcantarilla', article: 'una' },
       { look: 'squirrel', label: 'ardilla roja', article: 'una' },
       { look: 'hamster', label: 'hámster de mejillas llenas', article: 'un' },
@@ -118,7 +134,7 @@
       'Saltaste al agua. El gato no. Nunca lo hacen.',
       'Una raíz, un agujero y una zarpa que no llegó por un pelo. Milagro número cuatro.',
       'El gato se distrajo con una mariposa. Juraste no burlarte nunca más de las mariposas.',
-      'Te quedaste tan quieto que el gato te creyó piedra. Fuiste piedra hasta el amanecer.',
+      'No moviste ni un bigote y el gato te creyó piedra. Fuiste piedra hasta el amanecer.',
       'Dos gatos se pelearon por ti. Mientras discutían, te fuiste.',
       'Caíste del tejado sobre un montón de hojas. El gato cayó del otro lado del muro. Te queda un milagro.',
     ],

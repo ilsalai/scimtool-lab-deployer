@@ -33,7 +33,7 @@
       this.dist = startDist;
       this.maxHp = def.hp * (game.hpMult || 1);
       this.hp = this.maxHp;
-      this.slow = null;
+      this.slows = [];   // frenos vigentes (ver applySlow)
       this.dead = false;
       this.leaked = false;
       this.hidden = false;
@@ -57,12 +57,19 @@
     get remaining() { return this.returning ? this.dist : this.path.length - this.dist; }
     get radiusPx() { return this.def.radius * TILE; }
     get isSlowed() { return !!this._activeSlow(); }
+    /** El freno que manda ahora, { factor, until }, o null si camina a su paso. */
+    get slow() { return this._activeSlow(); }
 
-    /** Frenado vigente. Cuando el principal expira, entra el de respaldo (más débil pero más largo). */
+    /** Frenado vigente: el más fuerte de los que no vencieron. Cuando ese expira, manda el siguiente. */
     _activeSlow() {
       const now = this.game.time;
-      while (this.slow && this.slow.until <= now) this.slow = this.slow.next || null;
-      return this.slow;
+      let best = null, stale = false;
+      for (const s of this.slows) {
+        if (s.until <= now) stale = true;
+        else if (!best || s.factor > best.factor) best = s;
+      }
+      if (stale) this.slows = this.slows.filter((s) => s.until > now);
+      return best;
     }
 
     speedNow() {
@@ -160,18 +167,15 @@
       return dmg;
     }
 
+    /** Frena al enemigo: le quita `factor` de su velocidad durante `duration` segundos.
+     *  Los frenos no se suman: manda el más fuerte, y uno más débil pero más largo entra cuando ese vence. */
     applySlow(factor, duration) {
-      const until = this.game.time + duration;
-      const cur = this._activeSlow();
-      if (!cur || factor > cur.factor) {
-        // Manda el nuevo; el anterior queda de respaldo si dura más.
-        this.slow = { factor, until, next: cur && cur.until > until ? { factor: cur.factor, until: cur.until, next: null } : null };
-      } else if (factor === cur.factor) {
-        cur.until = Math.max(cur.until, until);
-      } else if (until > cur.until && (!cur.next || factor >= cur.next.factor)) {
-        // Más débil pero más duradero: entra cuando el fuerte expire.
-        cur.next = { factor, until, next: null };
-      }
+      const now = this.game.time, until = now + duration;
+      // Fuera los vencidos y los que el nuevo deja sin efecto (no más fuertes y no más largos):
+      // así la lista nunca pasa de un freno por nivel de intensidad.
+      this.slows = this.slows.filter((s) => s.until > now && !(s.factor <= factor && s.until <= until));
+      // Si uno vigente es al menos igual de fuerte y dura al menos lo mismo, el nuevo no aporta nada.
+      if (!this.slows.some((s) => s.factor >= factor && s.until >= until)) this.slows.push({ factor, until });
     }
   }
 

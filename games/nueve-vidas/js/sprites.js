@@ -826,9 +826,10 @@
       for (const [x, y] of [[-17, -3], [17, -3], [-13, -9]]) { p.ellipse(x, y, 5, 4.4, sack, { sep: true }); p.rect(Math.round(x) - 1, Math.round(y) - 6, 2, 2, tone(sack.m, -0.35)); p.over(x - 1, y + 1, sack.d1); p.over(x + 2, y, sack.d1); }
       for (let i = 0; i < 3; i++) { const x = 13 + i * 3; p.line(x, -8, x + 1, -24, hex('#c9b24a')); p.ellipse(x + 1, -25, 1.2, 2.6, ramp(hex('#e7d06a'))); }
     }
-    // banderín
+    // banderín: con su contorno llega justo a x = 31, lo que deja ver el margen derecho
+    // (16 px) cuando la base está en la última columna del mapa
     p.rect(21, -40, 1, 41, hex('#3a2a1a')); p.rect(22, -40, 1, 41, hex('#5a4630'));
-    p.poly([[23, -40], [34, -36], [23, -32]], flag.m); p.poly([[23, -40], [34, -36], [23, -37]], flag.l1);
+    p.poly([[23, -40], [32, -36], [23, -32]], flag.m); p.poly([[23, -40], [32, -36], [23, -37]], flag.l1);
     p.outline(0.66);
     return p;
   }
@@ -854,7 +855,8 @@
     p.rect(-24, -36, 2, 37, metal.m); p.rect(22, -36, 2, 37, metal.d1); p.rect(-24, -36, 48, 2, metal.l1);
     const cols = ['#e5484d', '#4fa3e0', '#f1c74c', '#6fcf62', '#d9d9d9', '#c98a4a'];
     for (let row = 0; row < 3; row++) {
-      const y = -25 + row * 11;
+      // Tablas en -24, -13 y -2: la de abajo apoya en la base del mueble, que termina en 0.
+      const y = -32 + row * 11;
       p.rect(-22, y + 8, 44, 2, metal.m); p.rect(-22, y + 8, 44, 1, metal.l1);
       for (let i = 0; i < 7; i++) {
         if (rnd(row * 10 + i) < 0.3) continue; // hueco: ya se la llevaron

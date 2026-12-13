@@ -10,7 +10,7 @@ TD.registerLevel({
   theme: 'silo',
   intro:
     'Más allá del Terraplén se alza una torre redonda que los Bípedos llenaron de grano: el Silo. ' +
-    'Desde que cayó Ojos de Ámbar el Clan ya no manda cazadores: manda hambre. Los Rateros no vienen ' +
+    'Desde que cayó Ojos de Ámbar el Clan ya no manda guerreros: manda hambre. Los Rateros no vienen ' +
     'a morder, vienen a robar: cada uno que llega a la boca del Silo se lleva treinta semillas y ' +
     'vuelve por donde entró, más lento, con el saco al lomo. No cuestan escapes; cuestan comida. El ' +
     'sendero rodea el Silo en espiral: lo que no caces a la ida, cázalo a la vuelta. El agujero del ' +

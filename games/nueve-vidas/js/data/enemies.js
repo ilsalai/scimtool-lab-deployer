@@ -1,22 +1,28 @@
 /* Nueve Vidas · bestiario: los enemigos de cada bando.
  * Los roedores atacan en los niveles de gatos; los gatos atacan en los niveles de roedores.
  * Campos:
+ *  id       identificador único; es el que usan las oleadas: TD.g('raton', 8, 0.9)
  *  faction  bando al que pertenece el enemigo
+ *  name, plural, desc   nombre (uno y varios) y lo que se lee de él en la presentación del nivel y en la oleada
+ *  article  'un' o 'una': con qué artículo lo nombran los avisos del ladrón («Una Listada se lleva…»)
  *  hp       vida
  *  speed    velocidad en casillas por segundo
  *  armor    reducción fija de daño por golpe (las unidades con "pierce" la ignoran)
  *  reward   latas (gatos) o semillas (roedores) que deja al morir
  *  lives    oportunidades que le quita al jugador si llega a la base (vidas o escapes)
  *  radius   radio visual/colisión en casillas
- *  look     aspecto (ver js/render.js → SPECIES)
- *  hide     {up, down, style}: segundos visible / oculto. style: 'burrow' (bajo tierra) o 'shadow' (entre las sombras).
- *           Solo lo ven las unidades con detectsHidden.
- *  summon   {enemy, count, every}: invoca refuerzos a su paso
+ *  look     aspecto (ver js/sprites.js → SPECIES)
+ *  hide     {up, down, style}: segundos visible / oculto (los dos mayores que 0). style: 'burrow' (bajo tierra)
+ *           o 'shadow' (entre las sombras). Solo lo ven las unidades con detectsHidden.
+ *  summon   {enemy, count, every}: invoca `count` refuerzos (id `enemy`) cada `every` segundos, a su paso
  *  steals   ladrón: al llegar a la base no gasta vidas (lives: 0); roba esta cantidad de latas o
  *           semillas y vuelve por donde entró. Si muere antes de salir, lo robado se recupera.
  *  speedLoaded  velocidad del ladrón cuando vuelve cargado
+ *  boss         jefe: barra de vida con su nombre, música propia y su caída queda en la Crónica
+ *  fallName     el nombre con artículo, para ese relato («el Rey Rata Colagris cayó»)
  *  lastWords    lo que dice un jefe al caer (queda en la Crónica)
  *  echoTemplate plantilla del "eco": una vida pasada del jugador que vuelve como enemigo con su nombre
+ * El registro (js/registry.js) rechaza al cargar lo que rompería la partida: tiempos en cero, vidas negativas...
  */
 (function () {
   const TD = globalThis.TD;
@@ -48,7 +54,7 @@
     desc: 'El señor de las alcantarillas. Convoca ratones a su paso. Si llega a la Despensa, se acaban todas tus vidas.',
     hp: 2200, speed: 0.8, armor: 4, reward: 200, lives: 9, radius: 0.5,
     summon: { enemy: 'raton', count: 2, every: 6 },
-    lastWords: '«Yo también tuve garras, gatito. Pregúntale a la Rueda.»' });
+    lastWords: '«Yo también tuve garras. Pregúntale a la Rueda.»' });
 
   E({ id: 'listada', faction: 'roedores', name: 'Listada', plural: 'Listadas', look: 'chipmunk', article: 'una',
     desc: 'Ardilla listada de mejillas enormes. No quita vidas: roba 30 latas de la Despensa y vuelve por donde vino. Cázala antes de que salga y las recuperas.',

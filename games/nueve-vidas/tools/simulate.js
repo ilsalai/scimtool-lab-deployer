@@ -27,7 +27,9 @@ if (listOnly) {
   for (const lv of TD.levels) {
     const map = new TD.GameMap(lv);
     const game = new TD.Game(lv);
-    console.log(`${lv.order}. ${lv.name} (${lv.id}) · ${map.cols}x${map.rows} · caminos: ${map.paths.map((p) => Math.round(p.length / TILE)).join(', ')} casillas · ${game.totalWaves} oleadas · ${game.waves.reduce((s, w) => s + w.total, 0)} roedores`);
+    // Quién ataca depende del bando que defiende: roedores en los niveles de gatos y gatos en los de roedores.
+    const attackers = TD.factions[game.faction.enemy].unitsWord.toLowerCase();
+    console.log(`${lv.order}. ${lv.name} (${lv.id}) · ${map.cols}x${map.rows} · caminos: ${map.paths.map((p) => Math.round(p.length / TILE)).join(', ')} casillas · ${game.totalWaves} oleadas · ${game.waves.reduce((s, w) => s + w.total, 0)} ${attackers}`);
   }
   process.exit(0);
 }
@@ -128,7 +130,9 @@ const levels = TD.levels.filter((l) => !onlyLevel || l.id === onlyLevel || Strin
 if (!levels.length) { console.error(`No encuentro el nivel "${onlyLevel}"`); process.exit(1); }
 
 for (const level of levels) {
-  console.log(`\n=== ${level.order}. ${level.name} [${level.faction}] · ${level.waves.length} oleadas · ${level.startCans} latas ===`);
+  // Cada bando cuenta en lo suyo: latas y vidas los gatos, semillas y escapes los roedores.
+  const faction = TD.factions[level.faction];
+  console.log(`\n=== ${level.order}. ${level.name} [${level.faction}] · ${level.waves.length} oleadas · ${level.startCans ?? 150} ${faction.currency} ===`);
   for (const [name, strat] of Object.entries(STRATEGIES)) {
     const runs = [];
     for (let s = 1; s <= seeds; s++) runs.push(play(level, strat, s * 7919 + level.order));
@@ -138,6 +142,6 @@ for (const level of levels) {
     const r0 = runs[0];
     const avg = (k) => Math.round(runs.reduce((s, r) => s + r[k], 0) / runs.length);
     const loot = runs.some((r) => r.stolen) ? ` · robado ${avg('stolen')} / recuperado ${avg('recovered')} / perdido ${avg('escaped')}` : '';
-    console.log(`  ${name.padEnd(12)} victorias ${wins}/${runs.length} · vidas prom ${avgLives} · [${waves}] · unidades ${r0.towers} · invertido ${r0.invested} · sobran ${r0.cans} · ${r0.time}s${loot}`);
+    console.log(`  ${name.padEnd(12)} victorias ${wins}/${runs.length} · ${faction.livesPlural} prom ${avgLives} · [${waves}] · unidades ${r0.towers} · invertido ${r0.invested} · sobran ${r0.cans} · ${r0.time}s${loot}`);
   }
 }

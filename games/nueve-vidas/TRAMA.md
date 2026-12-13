@@ -68,7 +68,7 @@ Cada bando cree que el otro es un ladrón y un monstruo.
 | 3 | La Gran Despensa | El Tejado del Templo | dos entradas, tanques, el jefe | las últimas palabras del monarca enemigo |
 
 El acto termina matando al monarca del otro bando. Sus últimas palabras **[hecho]** son la primera
-grieta: Colagris dice «Yo también tuve garras, gatito. Pregúntale a la Rueda.» Ojos de Ámbar dice
+grieta: Colagris dice «Yo también tuve garras. Pregúntale a la Rueda.» Ojos de Ámbar dice
 «Yo también fui pequeña y corrí. Ya lo recordarás.» Esa noche el personaje sueña con la vida del
 otro.
 
@@ -123,7 +123,8 @@ La historia no interrumpe: se filtra por mecánicas que el jugador ya está usan
 ## Personajes
 
 - **El jugador.** No tiene nombre fijo. En cada encarnación recibe uno (Bigotes, Trufa, Pizca,
-  Migaja...) y una especie. Su identidad es la Crónica.
+  Migaja...) y una especie que concuerda con él: Frida es una gata; Romeo, un gato. Su identidad es
+  la Crónica.
 - **Rey Rata Colagris.** Señor de las alcantarillas. Fue gato. Cree de verdad que la guerra
   sostiene la Rueda, o eso se repite.
 - **Reina Lince Ojos de Ámbar.** Señora de las colinas. Fue ratón de campo. Menos fanática que
@@ -135,7 +136,7 @@ La historia no interrumpe: se filtra por mecánicas que el jugador ya está usan
 
 ## Tono
 
-Fábula con humor seco. Las muertes son tristes y un poco ridículas («Te quedaste dormido al sol»).
+Fábula con humor seco. Las muertes son tristes y un poco ridículas («Te dormiste al sol»).
 Nadie es villano: los monarcas tienen miedo, los ladrones tienen hambre, los perros tienen fe. El
 juego nunca explica adónde fueron los Bípedos.
 
@@ -146,3 +147,6 @@ juego nunca explica adónde fueron los Bípedos.
 - Los humanos son siempre «los Bípedos» para gatos y roedores, y «los Amos» para los perros.
 - Nada de fechas ni números grandes salvo «diez mil estaciones» y el nueve.
 - Un relato de vida perdida cabe en dos frases y termina con una consecuencia pequeña y concreta.
+- Ningún texto le pone género a quien juega: su personaje puede ser un gato o una gata, un ratón o
+  una rata. Se escribe «te dormiste», no «te quedaste dormido»; «no moviste ni un bigote», no «te
+  quedaste quieta». Lo mismo vale para cómo lo llaman los demás: nada de «gatito» ni «pequeña».

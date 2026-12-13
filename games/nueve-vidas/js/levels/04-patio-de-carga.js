@@ -37,7 +37,7 @@ TD.registerLevel({
     '::::::::::::::::::',
   ],
   waves: [
-    { text: 'Exploradores por la madriguera del portón. El patio da una vuelta entera: la isla del centro cubre dos tramos.', groups: [TD.g('raton', 12, 0.8), TD.g('rata', 4, 1.5, 4)] },
+    { text: 'Exploradores por la madriguera del portón. El camino va y vuelve: la franja del centro cubre dos tramos.', groups: [TD.g('raton', 12, 0.8), TD.g('rata', 4, 1.5, 4)] },
     [TD.g('rata', 10, 1.1), TD.g('ardilla', 8, 0.6, 6)],
     { text: '¡Listadas! No quitan vidas: roban 30 latas y vuelven por donde vinieron. Cázalas antes de la madriguera y las recuperas.', groups: [TD.g('listada', 3, 2.0), TD.g('raton', 8, 0.8, 2)] },
     [TD.g('capibara', 1, 1), TD.g('rata', 10, 1.0, 2), TD.g('listada', 3, 1.6, 10)],

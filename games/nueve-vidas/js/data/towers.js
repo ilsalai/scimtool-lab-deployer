@@ -1,15 +1,21 @@
 /* Nueve Vidas · las unidades defensoras de cada bando (las "torres").
  * Campos:
+ *  id             identificador único; es el que listan los niveles en "towers"
  *  faction        bando que puede comprarla
+ *  role           basic, melee, control, splash o sniper: el rótulo de la tienda y lo que compra el simulador
+ *  name, desc, hotkey   nombre, descripción de la tarjeta y tecla (1 a 5) que la elige
  *  cost           precio
  *  attack         'projectile' (dispara), 'lob' (lanza en arco con daño en área),
- *                 'melee' (golpe instantáneo a corta distancia), 'pulse' (onda en área)
+ *                 'melee' (salta y golpea a corta distancia), 'pulse' (onda en área)
  *  projectile     aspecto del proyectil: piedra, bellota, dardo, sardina, nuez
  *  projSpeed      velocidad del proyectil en casillas por segundo
+ *  pulseColor     color de la onda de las unidades 'pulse'
  *  pierce         ignora la armadura del enemigo
  *  detectsHidden  ve a los enemigos ocultos (topos bajo tierra, gatos entre sombras)
- *  targeting      prioridad por defecto: 'first' (más adelantado), 'last', 'strong' (más vida), 'near'
- *  base           dónde se sienta: post, rock, stump, catapult, tallrock, mound, log
+ *  targeting      prioridad por defecto: 'first' (más adelantado), 'last', 'strong' (más vida), 'near',
+ *                 'loot' (ladrones primero). El jugador puede cambiarla en el panel de la unidad.
+ *  base           dónde se sienta (js/sprites.js → base): post, rock, stump, catapult, tallrock, mound;
+ *                 brasero y fogata llevan fuego animado y esperan a la hoguera del capítulo 5
  *  look           especie (ver js/sprites.js → SPECIES)
  *  art            cómo se ve en el tablero (js/poses.js): pose (stand, crouch, howl,
  *                 aim, operate), gear (honda, garras, megafono, catapulta, cerbatana,
@@ -17,7 +23,7 @@
  *                 (scarf, helmet, goggles: nivel en que aparecen, cape)
  *  levels[]       estadísticas por nivel. "cost" en los niveles 2 y 3 es el precio de la mejora.
  *     damage, range (casillas), rate (ataques por segundo), splash (radio en casillas),
- *     slow (fracción de velocidad que quita), slowDuration (segundos)
+ *     slow (fracción de velocidad que quita: 0.4 es un 40 %, nunca 1 o más), slowDuration (segundos; 2 si falta)
  */
 (function () {
   const TD = globalThis.TD;

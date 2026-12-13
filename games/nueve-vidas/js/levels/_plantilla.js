@@ -36,6 +36,14 @@
  *
  *  VIDAS: no se definen por nivel. Son las nueve del personaje y se arrastran de
  *  nivel en nivel; cada enemigo que llega a la base gasta una (ver js/data/factions.js).
+ *
+ *  OPCIONALES que esta plantilla no usa:
+ *    hpMult: 1.2      multiplica la vida de todos los enemigos del nivel
+ *    waveBonus: 12    base del bono por oleada enviada (se le suman 4 por número de oleada)
+ *    watchers: [{ look: 'mastin', wave: 3, x: 0.3, flip: true }]
+ *                     perros que miran desde el borde de arriba a partir de esa oleada; no atacan ni
+ *                     se pueden tocar (x: de 0 a 1 a lo ancho; looks: mastin, pastor, galgo, lobero,
+ *                     guardiana). Es la siembra del capítulo 5: todavía ningún nivel los usa.
  */
 TD.registerLevel({
   id: 'mi-nivel',                 // único, sin espacios
@@ -43,8 +51,8 @@ TD.registerLevel({
   order: 99,                      // posición en la campaña de esa facción (opcional)
   name: 'Mi nivel',
   subtitle: 'Capítulo X',
-  difficulty: 2,                  // 1 a 5 patitas, solo informativo
-  theme: 'jardin',                // jardin | autopista | despensa | campo | alcantarilla | tejado | patio | silo
+  difficulty: 2,                  // 1 a 5 patitas en la ficha; también endurece al eco (vida ×1 con una, ×2,8 con cinco)
+  theme: 'jardin',                // jardin | autopista | despensa | campo | alcantarilla | tejado | patio | silo | invierno
   intro: 'Texto que se muestra antes de empezar. Cuenta la historia del lugar.',
   outro: 'Texto opcional que se muestra al ganar. Dos o tres frases que siembren una pista.',
   startCans: 150,                 // latas iniciales

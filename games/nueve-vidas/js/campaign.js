@@ -12,6 +12,38 @@
     del() { try { localStorage.removeItem(KEY); } catch (e) { /* idem */ } },
   };
 
+  /** Género con que se lee un nombre propio del bando: 'm', 'f' o null si le queda bien a cualquiera. */
+  function nameGender(f, name) {
+    const g = (f && f.nameGender) || {};
+    return (g.f || []).includes(name) ? 'f' : (g.m || []).includes(name) ? 'm' : null;
+  }
+
+  /** Cómo se nombra la especie de alguien con ese aspecto y ese nombre: { label, article }.
+   *  El nombre manda: «Frida» es una gata y «Romeo», un gato. El aspecto trae en "m" o "f" la forma
+   *  para los nombres de ese género; las especies de una sola forma (una rata, un jerbo) valen para todos. */
+  function speciesForm(f, look, name) {
+    const g = nameGender(f, name);
+    return (g && look[g]) || look;
+  }
+
+  /** Guardados anteriores elegían nombre y especie por separado («Romeo, una gata calicó»).
+   *  Si la especie guardada es una de las formas de su aspecto pero no la que pide el nombre, se
+   *  corrige, también en el relato de su nacimiento. Lo que no se reconoce no se toca. */
+  function agreeSpecies(d, who, incarnation) {
+    const f = TD.factions[who.faction];
+    const look = f && Array.isArray(f.looks) ? f.looks.find((l) => l.look === who.look) : null;
+    if (!look || !nameGender(f, who.name)) return;
+    const right = speciesForm(f, look, who.name);
+    if (right.label === who.label && right.article === who.article) return;
+    if (![look, look.m, look.f].some((x) => x && x.label === who.label)) return;
+    const was = `${who.name}, ${who.article} ${who.label}`;
+    who.label = right.label; who.article = right.article;
+    const now = `${who.name}, ${who.article} ${who.label}`;
+    for (const e of d.chronicle) {
+      if (e && e.kind === 'born' && e.incarnation === incarnation && typeof e.text === 'string') e.text = e.text.replace(was, () => now);
+    }
+  }
+
   /** Valida y completa un guardado. Devuelve null si no se puede usar. */
   function normalize(d) {
     if (!d || typeof d !== 'object') return null;
@@ -38,6 +70,18 @@
       // capítulos, ganarlos tiene que volver a celebrar la guerra.
       if (ch.warWon) d.warShown[d.faction] = TD.levelsOf(d.faction).filter((l) => d.progress[d.faction][l.id] && d.progress[d.faction][l.id].won).length;
     }
+    // Una versión intermedia anotó ahí los niveles que existían, y el capítulo nuevo quedó celebrado
+    // antes de jugarse. Lo anotado nunca puede superar los niveles ganados: markWarShown solo escribe
+    // con todos ganados y el progreso no se borra. Lo ilegible vale como no celebrado.
+    for (const f of Object.keys(TD.factions)) {
+      const shown = d.warShown[f];
+      if (shown == null) continue;
+      const won = TD.levelsOf(f).filter((l) => d.progress[f][l.id] && d.progress[f][l.id].won).length;
+      d.warShown[f] = Number.isInteger(shown) && shown > 0 ? Math.min(shown, won) : 0;
+    }
+    // El nombre y la especie de cada vida, la de ahora y las pasadas, tienen que concordar (ver agreeSpecies).
+    agreeSpecies(d, ch, d.incarnation);
+    for (const p of d.past) if (p && typeof p === 'object') agreeSpecies(d, p, p.incarnation);
     return d;
   }
 
@@ -78,14 +122,16 @@
     get lives() { return this.data ? this.data.lives : MAX_LIVES; }
     get maxLives() { return MAX_LIVES; }
 
-    /** Crea un personaje nuevo del bando indicado, evitando repetir nombres ya usados. */
+    /** Crea un personaje nuevo del bando indicado, evitando repetir nombres ya usados.
+     *  La especie se nombra según el nombre que le tocó (ver speciesForm). */
     makeCharacter(factionId, rng = Math.random) {
       const f = TD.factions[factionId];
       const look = TD.util.pick(f.looks, rng);
       const used = this.data ? this.data.chronicle.filter((e) => e.kind === 'born').map((e) => e.name) : [];
       let name = TD.util.pick(f.names, rng);
       for (let i = 0; i < 30 && used.includes(name); i++) name = TD.util.pick(f.names, rng);
-      return { name, look: look.look, label: look.label, article: look.article, faction: factionId };
+      const species = speciesForm(f, look, name);
+      return { name, look: look.look, label: species.label, article: species.article, faction: factionId };
     }
 
     newGame() {
