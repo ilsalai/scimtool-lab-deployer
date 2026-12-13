@@ -51,10 +51,10 @@ DOS BANDOS, DOS CAMPAÑAS
 Juega como gato o como roedor. Cada bando tiene sus propias unidades, sus niveles y su manera de contar la misma guerra.
 
 UNIDADES CON OFICIO
-La Vigía dispara su honda. El Zarpas salta y da el zarpazo. El Maullador frena a los enemigos con su megáfono. El Lanzasardinas hace llover pescado sobre un grupo entero. El Lince apunta lejos con su cerbatana y atraviesa armaduras. Del otro lado esperan la Hondera, el Puercoespín, la Silbadora, el Bombardero y el Jerbo. Cada mejora se nota en el dibujo y en el campo.
+La Vigía dispara su honda. El Zarpas salta y da el zarpazo. El Maullador frena a los enemigos con su megáfono. El Lanzasardinas hace llover pescado sobre un grupo entero. El Lince apunta lejos con su cerbatana y atraviesa armaduras. Del otro lado esperan la Hondera, el Puercoespín, la Silbadora, el Bombardero y el Jerbo. Y cuando llega el invierno, alguien tiene que cuidar el fuego: lejos del brasero, todos se entumecen. Cada mejora se nota en el dibujo y en el campo.
 
 ENEMIGOS QUE TE OBLIGAN A PENSAR
-Corredores, acorazados, ladrones que se llevan tus latas, excavadores que salen de la tierra, jefes que llaman refuerzos. Antes de cada oleada ves quién viene. Y a veces vuelve un Eco: quien fuiste en tu vida pasada, ahora del otro lado.
+Corredores, acorazados, ladrones que se llevan tus latas, excavadores que salen de la tierra, portadores de nieve que apagan tus fuegos, jefes que llaman refuerzos. Antes de cada oleada ves quién viene. Y a veces vuelve un Eco: quien fuiste en tu vida pasada, ahora del otro lado.
 
 HECHO PARA EL TELÉFONO
 Se juega en horizontal, con botones grandes y toques claros. Pausa cuando quieras, acelera cuando ya lo tienes dominado. La partida se guarda sola.
@@ -105,10 +105,10 @@ TWO SIDES, TWO CAMPAIGNS
 Play as a cat or as a rodent. Each side has its own units, its own levels and its own way of telling the same war.
 
 UNITS WITH A TRADE
-A slingshot lookout, a pouncing brawler, a howler with a megaphone that slows enemies down, a catapult that rains sardines on a whole pack, a long-range sniper that pierces armor. The rodents answer with their own five. Every upgrade shows in the art and on the field.
+A slingshot lookout, a pouncing brawler, a howler with a megaphone that slows enemies down, a catapult that rains sardines on a whole pack, a long-range sniper that pierces armor. The rodents answer with a crew of their own. And when winter comes, someone has to tend the fire: away from the brazier, everyone slows down. Every upgrade shows in the art and on the field.
 
 ENEMIES THAT MAKE YOU THINK
-Runners, armored brutes, thieves that steal your tins, diggers that come out of the ground, bosses that call for backup. Before each wave you see who is coming. And sometimes an Echo returns: who you were in your last life, now on the other side.
+Runners, armored brutes, thieves that steal your tins, diggers that come out of the ground, snow carriers that put out your fires, bosses that call for backup. Before each wave you see who is coming. And sometimes an Echo returns: who you were in your last life, now on the other side.
 
 MADE FOR THE PHONE
 Landscape, big buttons, clear taps. Pause any time, speed up once you have it under control. Your game saves itself.
