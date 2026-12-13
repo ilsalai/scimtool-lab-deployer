@@ -162,6 +162,7 @@
         }
         case 'war': this.showWar(); break;
         case 'sound': this.refreshSoundButton(TD.audio.toggle()); this.showPause(); break;
+        case 'music': if (TD.music) TD.music.toggle(); this.syncMusic(); this.showPause(); break;
         case 'quality':
           TD.Renderer.saveQuality(data.q);
           if (this.renderer) this.renderer.setQuality(data.q);
@@ -194,6 +195,7 @@
       // El foco va a la acción principal; nunca a un botón destructivo.
       const first = ov.querySelector('.btn.primary:not(:disabled)') || ov.querySelector('button:not(.danger):not(:disabled)');
       if (first) first.focus({ preventScroll: true });
+      this.syncMusic();
       return ov.firstElementChild;
     }
     hideOverlay() {
@@ -202,6 +204,22 @@
       ov.classList.add('hidden');
       ov.innerHTML = '';
       $('#hud').inert = false; $('#stage').inert = false;
+      this.syncMusic();
+    }
+
+    /** Elige qué suena según la pantalla y la partida: menú, la Rueda, o el tema del nivel con su intensidad. */
+    syncMusic() {
+      const m = TD.music;
+      if (!m) return;
+      const g = this.game;
+      if (!g || g.finished || (this.screen && this.screen !== 'pause')) {
+        m.play(this.screen === 'wheel' || this.screen === 'born' ? 'rueda' : 'menu', 0);
+        return;
+      }
+      const th = TD.THEMES[g.level.theme] || {};
+      let intensity = 0;
+      if (g.state === 'wave' && this.screen !== 'pause') intensity = !g.nextWave || g.enemies.some((e) => e.def.boss) ? 2 : 1;
+      m.play(th.music || g.level.faction, intensity);
     }
 
     paintAll(root = document) {
@@ -326,7 +344,8 @@
       this.setScreen('pause', `<h2>Pausa</h2>${this.characterCard()}
         <div class="btn-row"><button class="btn primary big" data-action="resume">Continuar</button><button class="btn" data-action="restart">Reiniciar nivel</button><button class="btn ghost" data-action="quit">Salir a los niveles</button></div>
         <div class="btn-row quality"><span class="hint">Efectos visuales</span>${qb('alto', 'Altos')}${qb('medio', 'Medios')}${qb('bajo', 'Bajos')}
-          <span class="hint" style="margin-left:14px">Sonido</span><button class="btn small ${TD.audio.enabled ? 'primary' : 'ghost'}" data-action="sound">${TD.audio.enabled ? 'Activado' : 'Silenciado'}</button></div>
+          <span class="hint" style="margin-left:14px">Sonido</span><button class="btn small ${TD.audio.enabled ? 'primary' : 'ghost'}" data-action="sound">${TD.audio.enabled ? 'Activado' : 'Silenciado'}</button>
+          <span class="hint" style="margin-left:14px">Música</span><button class="btn small ${TD.music && TD.music.enabled ? 'primary' : 'ghost'}" data-action="music">${TD.music && TD.music.enabled ? 'Activada' : 'Silenciada'}</button></div>
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
         <p class="hint">${cap(this.campaign.faction.livesPlural)} perdidas no vuelven al reiniciar: son del personaje, no del nivel.</p>
         <p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>`);
@@ -646,8 +665,9 @@
         case 'kill': au.play('kill'); break;
         case 'summon': au.play('summon'); break;
         case 'bonus': au.play('bonus'); break;
-        case 'waveStart': au.play('wave'); if (payload.text) this.toast(payload.text, 'wave'); this.refreshWavePanel(); break;
-        case 'waveClear': this.toast(`Oleada ${payload.wave.index + 1} completa: +${payload.bonus} ${game.faction.currency}`, 'small'); this.refreshWavePanel(); break;
+        case 'waveStart': au.play('wave'); if (payload.text) this.toast(payload.text, 'wave'); this.refreshWavePanel(); this.syncMusic(); break;
+        case 'waveClear': this.toast(`Oleada ${payload.wave.index + 1} completa: +${payload.bonus} ${game.faction.currency}`, 'small'); this.refreshWavePanel(); this.syncMusic(); break;
+        case 'spawn': if (payload.def.boss) this.syncMusic(); break;
         case 'leak': this.onLeak(payload); break;
         case 'steal': this.onSteal(payload); break;
         case 'escape': this.onEscape(payload); break;
@@ -662,10 +682,11 @@
           const text = `${payload.def.name} cayó. ${payload.def.lastWords || ''}`.trim();
           this.toast(text, 'wave', 6500);
           this.campaign.logOnce('boss', text, this.level.name);
+          this.syncMusic();
           break;
         }
-        case 'victory': this.onVictory(); break;
-        case 'defeat': this.onDefeat(); break;
+        case 'victory': this.onVictory(); this.syncMusic(); break;
+        case 'defeat': this.onDefeat(); this.syncMusic(); break;
         default: break;
       }
     }

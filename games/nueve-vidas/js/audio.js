@@ -66,12 +66,15 @@
         this.master.gain.value = 0.22;
         this.master.connect(this.ctx.destination);
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // La música arranca en cuanto el navegador deja sonar algo.
+      const music = () => { if (TD.music) TD.music.resume(); };
+      if (this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.then) p.then(music, () => {}); } else music();
     },
     toggle() {
       this.enabled = !this.enabled;
       try { localStorage.setItem('nueveVidas.sound', this.enabled ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
       if (this.enabled) this.unlock();
+      else if (TD.music) TD.music.silence();
       return this.enabled;
     },
     play(name) {

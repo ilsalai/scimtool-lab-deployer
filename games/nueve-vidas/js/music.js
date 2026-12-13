@@ -255,6 +255,8 @@
     },
     /** Se llama cuando el audio queda desbloqueado por un gesto del jugador. */
     resume() { if (this.enabled && this.styleId && !this.bus) this._restart(); },
+    /** Corta la música sin cambiar la preferencia (por ejemplo, al silenciar todo el sonido). */
+    silence() { this._fadeOut(); },
 
     _ctx() { const a = TD.audio; return a && a.ctx && a.ctx.state === 'running' && a.enabled ? a.ctx : null; },
     _fadeOut() {

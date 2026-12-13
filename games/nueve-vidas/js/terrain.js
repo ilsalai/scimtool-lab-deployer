@@ -80,7 +80,7 @@
       mood: { ambient: [132, 122, 176], sun: [255, 170, 120, 0.4], shadow: { c: -1.5, d: -0.4, a: 0.36 }, shafts: { rgb: '255,170,120', a: 0.1, n: 3 }, particles: 'fireflies', haze: '255,150,120', vignette: 0.5, unitGlow: true, lamps: true },
     },
     patio: {
-      ground: 'stone', floor: 'asphalt', wob: 1.0, tree: 'noche', block: 'crate', pole: 'lamp',
+      ground: 'stone', floor: 'asphalt', wob: 1.0, tree: 'noche', block: 'crate', pole: 'lamp', music: 'noche',
       scenery: [['crate', 6], ['lamp', 2], ['rubble', 2], ['car', 1]],
       grass: ['#404a55', '#4d5965', '#5c6976', '#70808c'],
       path: ['#23262d', '#2f333c', '#3c414b', '#4d535e'], wall: '#868c95', curb: true, lane: '#b9b3a0',
@@ -99,7 +99,7 @@
     },
     /* Invierno: nieve, sendero pisado y agua congelada ("frozen"). "snowy" cubre de nieve el escenario. */
     invierno: {
-      ground: 'snow', floor: 'snowpath', wob: 2.2, tree: 'nevado', block: 'tree', pole: 'lamp', frozen: true, snowy: true,
+      ground: 'snow', floor: 'snowpath', wob: 2.2, tree: 'nevado', block: 'tree', pole: 'lamp', frozen: true, snowy: true, music: 'invierno',
       scenery: [['tree', 7], ['bush', 2], ['rubble', 2], ['car', 1]],
       grass: ['#9fb3c9', '#c9d7e5', '#dfe8f1', '#f4f8fc'],
       path: ['#5f6b7c', '#7f8b9c', '#96a1b0', '#aab4c2'], wall: '#6f7d92', slush: '#8f8170',
