@@ -17,6 +17,7 @@ games/
     ├── scripts/preparar-www.mjs copia el juego a www/ y le agrega Capacitor
     ├── resources/               ícono y pantalla de inicio (ya generados)
     ├── nativo/                  archivos para copiar dentro del proyecto de Xcode
+    ├── tienda/                  textos de las fichas (FICHA.md) y el script que los mide
     ├── www/                     GENERADO: lo que va dentro de la app
     ├── android/                 GENERADO por "npx cap add android"
     └── ios/                     GENERADO por "npx cap add ios"
@@ -301,6 +302,17 @@ tiendas, en PNG sin transparencia:
 Sirven tal cual para Google Play. Para App Store conviene repetir las definitivas en el simulador
 de Xcode (⌘S): ahí la tipografía y los márgenes de la pantalla son los reales. El gráfico destacado
 que Google Play pide aparte (1024 × 500) está en `resources/tienda/`.
+
+### Los textos de la ficha
+
+`tienda/FICHA.md` trae lo que hay que pegar en App Store Connect y en Play Console, en español y
+en inglés: nombre, subtítulo, descripciones, palabras clave, la categoría, las respuestas del
+cuestionario de edades, las de privacidad y la nota para el revisor. También lista las decisiones
+que son tuyas (precio, público objetivo, nombre alternativo).
+
+```bash
+node tienda/medir.mjs      # cuenta cada campo contra el límite de su tienda
+```
 
 ## 12. Qué hace distinto el juego dentro de la app
 
