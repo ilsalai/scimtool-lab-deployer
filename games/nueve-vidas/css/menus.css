@@ -509,7 +509,8 @@
   .intro-head .postal { float: left; margin: 4px 10px 2px 0; }
   .intro-head .kicker { display: block; overflow: hidden; white-space: normal; margin-bottom: 4px; }   /* al lado del plano, no debajo */
   .screen-intro .two-col { margin: 0; }
-  .screen .unit-chip { width: 68px; font-size: 13px; border-width: calc(2 * var(--u)); border-image-width: calc(4 * var(--u)); }
+  .screen .unit-chip { width: auto; min-width: 68px; font-size: 13px; border-width: calc(2 * var(--u)); border-image-width: calc(4 * var(--u)); }
+  .screen .unit-chip span { white-space: nowrap; }   /* un nombre largo ensancha su ficha en vez de cortarse */
   .screen .unit-chip canvas { width: 48px; margin: 0; }
   .screen .echo-note { grid-column: 1 / -1; margin-top: 12px; font-size: 13px; }
   .screen .echo-note canvas { width: 48px; height: 36px; filter: saturate(0.5) drop-shadow(1px 0 0 #3f6aa8) drop-shadow(-1px 0 0 #3f6aa8) drop-shadow(0 1px 0 #3f6aa8) drop-shadow(0 -1px 0 #3f6aa8); }
