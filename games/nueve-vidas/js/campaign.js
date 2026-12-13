@@ -54,8 +54,21 @@
       if (raw) { try { parsed = JSON.parse(raw); } catch (e) { parsed = null; } }
       this.data = normalize(parsed);
     }
-    save() { if (this.data) storage.set(JSON.stringify(this.data)); }
-    reset() { this.data = null; storage.del(); }
+    save() {
+      if (!this.data) return;
+      this.data.updated = Date.now(); // la copia más nueva gana al sincronizar dispositivos
+      storage.set(JSON.stringify(this.data));
+      if (TD.nube) TD.nube.saved();
+    }
+    reset() { this.data = null; storage.del(); if (TD.nube) TD.nube.reset(); }
+
+    /** Reemplaza la partida por otra copia (la de la nube o la de antes de recargar). No avisa a la nube. */
+    replaceData(raw) {
+      let d = null;
+      try { d = raw ? normalize(JSON.parse(JSON.stringify(raw))) : null; } catch (e) { d = null; }
+      this.data = d;
+      if (d) storage.set(JSON.stringify(d)); else storage.del();
+    }
 
     get exists() { return !!this.data; }
     get faction() { return this.data ? TD.factions[this.data.faction] : null; }

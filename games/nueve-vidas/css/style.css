@@ -227,6 +227,14 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #hud { gap: 6px 10px; padding: 6px 8px; flex-wrap: wrap; }
   .hud-right { margin-left: auto; }
   #btn-sound { display: none; }
+  /* En el teléfono la tienda es una sola fila compacta justo debajo del tablero. */
+  #sidebar { padding: 8px; gap: 8px; }
+  #shop { padding: 8px; }
+  #shop h3, #shop .hint, .card-role, .card .hotkey { display: none; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; }
+  .card { padding: 4px 2px 6px; }
+  .card canvas { width: 52px; height: 49px; }
+  .card-name { font-size: 11px; }
   .two-col, .stats-grid { grid-template-columns: 1fr 1fr; }
   .title { font-size: 34px; }
   .title-row canvas { display: none; }

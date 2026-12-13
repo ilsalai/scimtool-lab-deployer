@@ -29,14 +29,42 @@
     });
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
+  /** Arranca la interfaz. `hot` es lo que la página guardó antes de una recarga por una versión nueva (solo en claude.ai). */
+  function start(hot) {
     try {
       if (!TD.levels.length) throw new Error('No hay niveles cargados. Agrega los <script> de js/levels/ en index.html.');
       // Construir cada nivel una vez detecta mapas rotos o enemigos inexistentes antes de jugar.
       for (const lv of TD.levels) new TD.Game(lv);
+      // Si la recarga trajo una partida más nueva que la del navegador, se usa esa.
+      if (hot && hot.save && TD.Campaign) {
+        const probe = new TD.Campaign();
+        if (!probe.exists || (Number(hot.save.updated) || 0) > (Number(probe.data.updated) || 0)) probe.replaceData(hot.save);
+      }
       TD.ui = new TD.UI();
+      // Si se estaba jugando un nivel, se vuelve a su presentación para retomarlo enseguida.
+      const lv = hot && hot.level && TD.levels.find((l) => l.id === hot.level);
+      if (lv && TD.ui.campaign.exists && TD.ui.campaign.data.faction === lv.faction && TD.ui.campaign.lives > 0) TD.ui.showIntro(lv);
     } catch (err) {
       fatal(err);
+      return;
     }
+    const claude = globalThis.claude;
+    if (claude && claude.hot && typeof claude.hot.snapshot === 'function') {
+      claude.hot.snapshot(() => {
+        const ui = TD.ui;
+        return {
+          save: ui && ui.campaign ? ui.campaign.data : null,
+          level: ui && ui.game && !ui.game.finished && ui.level ? ui.level.id : null,
+        };
+      });
+    }
+    if (TD.nube) TD.nube.start();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const claude = globalThis.claude;
+    const hot = claude && claude.hot;
+    if (hot && typeof hot.ready === 'function') hot.ready(start);
+    else start((hot && hot.data) || {});
   });
 })();
