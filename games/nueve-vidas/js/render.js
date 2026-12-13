@@ -674,6 +674,17 @@
         lc.drawImage(glow(l.rgb), (l.x + this.ox) / 2 - r, (l.y + this.oy) / 2 - r, r * 2, r * 2);
       }
       lc.globalAlpha = 1;
+      // Las esquinas oscurecidas van en el mismo mapa de luz: una sola pasada a pantalla completa hace las dos cosas.
+      if (!this.corners) {
+        const v = document.createElement('canvas'); v.width = lw; v.height = lh;
+        const c = v.getContext('2d');
+        const g = c.createRadialGradient(lw / 2, lh / 2, Math.min(lw, lh) * 0.45, lw / 2, lh / 2, Math.max(lw, lh) * 0.78);
+        g.addColorStop(0, 'rgba(10,8,30,0)'); g.addColorStop(1, `rgba(10,8,30,${m.vignette})`);
+        c.fillStyle = g; c.fillRect(0, 0, lw, lh);
+        this.corners = v;
+      }
+      lc.globalCompositeOperation = 'source-over';
+      lc.drawImage(this.corners, 0, 0);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.globalCompositeOperation = 'multiply';
@@ -811,29 +822,34 @@
 
     /** Desenfoque del margen de arriba y de abajo: da el aire de maqueta del HD-2D sin tapar el tablero. */
     tiltShift(ctx) {
-      const b = this.bctx, w = this.canvas.width, h = this.canvas.height;
-      if (this.blur.width !== w || this.blur.height !== h) { this.blur.width = w; this.blur.height = h; this.bandGrad = null; }
+      // Solo se desenfocan las dos franjas del margen (arriba y abajo), no el lienzo entero: se copian
+      // apiladas a un lienzo auxiliar, con unas filas de más para que el desenfoque tenga de dónde tomar.
+      const K = this.K, b = this.bctx, w = this.canvas.width, h = this.canvas.height;
+      const topH = Math.ceil((this.m.t + 10) * K), botY = Math.floor((this.H - this.m.b - 8) * K), botH = h - botY;
+      const pad = Math.ceil(K * 5), bh = topH + botH + pad * 2;
+      if (this.blur.width !== w || this.blur.height !== bh) { this.blur.width = w; this.blur.height = bh; this.bandGrad = null; }
       b.setTransform(1, 0, 0, 1, 0, 0);
-      b.globalAlpha = 1;
-      b.globalCompositeOperation = 'copy';
-      b.filter = `blur(${(this.K * 1.4).toFixed(1)}px)`;
-      b.drawImage(this.canvas, 0, 0);
+      b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+      b.clearRect(0, 0, w, bh);
+      b.filter = `blur(${(K * 1.4).toFixed(1)}px)`;
+      b.drawImage(this.canvas, 0, 0, w, topH + pad, 0, 0, w, topH + pad);
+      b.drawImage(this.canvas, 0, botY - pad, w, botH + pad, 0, topH + pad, w, botH + pad);
       b.filter = 'none';
       b.globalCompositeOperation = 'destination-in';
       if (!this.bandGrad) {
-        const top = (this.m.t + 10) / this.H, bot = (this.H - this.m.b - 8) / this.H;
-        const gr = b.createLinearGradient(0, 0, 0, h);
-        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(top * 0.55, 'rgba(0,0,0,0.9)'); gr.addColorStop(top, 'rgba(0,0,0,0)');
-        gr.addColorStop(bot, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+        const gr = b.createLinearGradient(0, 0, 0, bh);
+        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop((topH * 0.55) / bh, 'rgba(0,0,0,0.9)'); gr.addColorStop(topH / bh, 'rgba(0,0,0,0)');
+        gr.addColorStop((topH + pad * 2) / bh, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
         this.bandGrad = gr;
       }
-      b.fillStyle = this.bandGrad; b.fillRect(0, 0, w, h);
+      b.fillStyle = this.bandGrad; b.fillRect(0, 0, w, bh);
       // Lo vivo de la primera fila (unidades, enemigos, jefes) asoma al margen: su silueta se recorta
       // de la copia desenfocada para que quede nítida.
       b.globalCompositeOperation = 'destination-out';
+      b.save(); b.beginPath(); b.rect(0, 0, w, topH); b.clip();
       const edge = TILE * 1.2, g = this.game;
       for (const tw of g.towers) {
-        if (tw.y > edge && tw.anim <= 0) continue;
+        if (tw.y > (tw.anim > 0 && tw.def.attack === 'melee' ? TILE * 2.4 : edge)) continue;
         const st = this.towerSprites(tw, this.t), ax = Math.round(tw.x * S), ay = Math.round(tw.y * S) + 9;
         this.blit(b, SPR.mask(st.base, 'shadow', SHADOW_COLOR), st.base, ax, ay, false);
         this.blitS(b, SPR.mask(st.unit, 'shadow', SHADOW_COLOR), st.unit, Math.round(ax + st.base.seatX * (1 - st.lift) + st.dx), Math.round(ay + st.base.seatY * (1 - st.lift) + st.dy), st.flip, st.sx, st.sy);
@@ -843,32 +859,25 @@
         const es = this.enemySprite(e);
         this.blit(b, SPR.mask(es.spr, 'shadow', SHADOW_COLOR), es.spr, Math.round(e.x * S), Math.round(e.y * S) + 5, es.flip);
       }
+      b.restore();
       b.globalCompositeOperation = 'source-over';
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(this.blur, 0, 0);
+      ctx.drawImage(this.blur, 0, 0, w, topH, 0, 0, w, topH);
+      ctx.drawImage(this.blur, 0, topH + pad * 2, w, botH, 0, botY, w, botH);
     }
 
+    /** Bruma de distancia sobre la parte alta del lienzo (las esquinas oscuras van en el mapa de luz). */
     drawVignette(ctx) {
-      const w = this.canvas.width, h = this.canvas.height, m = this.mood;
+      const w = this.canvas.width, h = this.canvas.height;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (!this.vignette) {
-        const v = document.createElement('canvas'); v.width = Math.ceil(this.W / 2); v.height = Math.ceil(this.H / 2);
-        const c = v.getContext('2d');
-        c.scale(v.width / w, v.height / h);
-        // bruma de distancia arriba, y esquinas oscurecidas
-        const hz = c.createLinearGradient(0, 0, 0, h * 0.34);
-        hz.addColorStop(0, `rgba(${m.haze},0.3)`); hz.addColorStop(1, `rgba(${m.haze},0)`);
-        c.fillStyle = hz; c.fillRect(0, 0, w, h * 0.34);
-        const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.78);
-        g.addColorStop(0, 'rgba(10,8,30,0)'); g.addColorStop(1, `rgba(10,8,30,${m.vignette})`);
-        c.fillStyle = g; c.fillRect(0, 0, w, h);
-        this.vignette = v;
+      if (!this.haze || this.hazeH !== h) {
+        const hz = ctx.createLinearGradient(0, 0, 0, h * 0.34);
+        hz.addColorStop(0, `rgba(${this.mood.haze},0.3)`); hz.addColorStop(1, `rgba(${this.mood.haze},0)`);
+        this.haze = hz; this.hazeH = h;
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.vignette, 0, 0, w, h);
-      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = this.haze; ctx.fillRect(0, 0, w, Math.ceil(h * 0.34));
     }
 
     /* -------------------------------------------------- capa de interfaz */
