@@ -28,6 +28,9 @@
     paint: hex('#e0483f'), hood: hex('#1d2a24'), maw: hex('#6a1f2a'), cord: hex('#c8323a'), stripe: hex('#2a2422'),
   };
   const BAND = hex('#e8506a');
+  M.teal = ramp(hex('#2bb5a6'));
+  /** El color que nombra la receta (`scarf: 'rojo' | 'azul' | 'arena' | 'turquesa'`). */
+  const scarfCol = (name) => ({ rojo: M.red, azul: M.blue, arena: M.sand, turquesa: M.teal }[name] || M.blue);
 
   function body(sp) {
     return { sp, k: sp.size || 1, cat: sp.kind === 'cat', fur: ramp(hex(sp.fur)), dark: ramp(hex(sp.fur2)), belly: ramp(hex(sp.belly)) };
@@ -240,9 +243,9 @@
   }
   function scarf(p, b, y, col, side = 1) {
     const k = b.k, w = R(4.6 * k);
-    p.rect(-w, y, w * 2, 2, col.m); p.rect(-w, y, w * 2, 1, col.l1);
-    p.poly([[side * 1, y + 1], [side * 4 * k, y + 6 * k], [side * 2 * k, y + 6.5 * k], [0, y + 2]], col.d1);
-    p.set(side * 3 * k, y + 6 * k, col.m);
+    p.rect(-w, y, w * 2, 3, col.m); p.rect(-w, y, w * 2, 1, col.l1); p.rect(-w, y + 2, w * 2, 1, col.d1);
+    p.poly([[side * 1, y + 2], [side * 4.4 * k, y + 7 * k], [side * 1.8 * k, y + 7.5 * k], [0, y + 3]], col.m);
+    p.line(side * 1, y + 3, side * 3.2 * k, y + 7 * k, col.d1);
   }
   function bandana(p, b, hy, col) {
     const k = b.k, w = R(6.4 * k), y = R(hy - 4.6 * k);
@@ -308,23 +311,24 @@
   }
   function acornHelmet(p, b, hx, hy, golden) {
     const k = b.k, m = golden ? M.gold : M.cap;
-    p.ellipse(hx, hy - 4.4 * k, 6.4 * k, 3.6 * k, m, { sep: true });
-    for (let x = -5; x <= 5; x += 2) for (let yy = 0; yy < 3; yy++) p.over(hx + x * k + (yy % 2), hy - 6.4 * k + yy * 1.6 * k, m.d1);
-    p.rect(R(hx - 0.5), R(hy - 9.2 * k), 2, R(2.2 * k), M.woodD.m);
+    // Por encima de la línea de ojos (hy - 1.6k): un casco que los tapa deja a la unidad sin cara ni parpadeo.
+    p.ellipse(hx, hy - 6.2 * k, 6.4 * k, 3.2 * k, m, { sep: true });
+    for (let x = -5; x <= 5; x += 2) for (let yy = 0; yy < 3; yy++) p.over(hx + x * k + (yy % 2), hy - 8.2 * k + yy * 1.6 * k, m.d1);
+    p.rect(R(hx - 0.5), R(hy - 10.8 * k), 2, R(2.2 * k), M.woodD.m);
   }
   function walnutHelmet(p, b, hx, hy) {
     const k = b.k, m = M.walnut;
-    p.ellipse(hx, hy - 3.8 * k, 6.6 * k, 3.8 * k, m, { sep: true });
-    for (const x of [-3, 0, 3]) p.line(hx + x * k, hy - 7 * k, hx + x * k + 1, hy - 1.6 * k, m.d1, true);
-    p.line(hx - 5 * k, hy - 4.6 * k, hx + 5 * k, hy - 4.6 * k, m.d2, true);
+    p.ellipse(hx, hy - 5.8 * k, 6.6 * k, 3.2 * k, m, { sep: true });
+    for (const x of [-3, 0, 3]) p.line(hx + x * k, hy - 8.4 * k, hx + x * k + 1, hy - 3.6 * k, m.d1, true);
+    p.line(hx - 5 * k, hy - 6.2 * k, hx + 5 * k, hy - 6.2 * k, m.d2, true);
   }
   /** Gorra roja de centinela, con la visera de lado. */
   function cap(p, b, hx, hy) {
     const k = b.k, m = M.red;
-    p.ellipse(hx, hy - 4.6 * k, 5.4 * k, 3.4 * k, m, { sep: true });
-    p.ellipse(hx + 3.4 * k, hy - 3.4 * k, 4.6 * k, 1.3 * k, m.d1, { sep: true });
-    p.ellipse(hx - 0.6 * k, hy - 6.2 * k, 1.6 * k, 1.2 * k, hex('#f4efe6'));
-    p.set(hx - 1, R(hy - 8 * k), m.l1);
+    p.ellipse(hx, hy - 6 * k, 5.4 * k, 3.2 * k, m, { sep: true });
+    p.ellipse(hx + 3.4 * k, hy - 4.6 * k, 4.6 * k, 1.2 * k, m.d1, { sep: true });
+    p.ellipse(hx - 0.6 * k, hy - 7.4 * k, 1.6 * k, 1.2 * k, hex('#f4efe6'));
+    p.set(hx - 1, R(hy - 9.2 * k), m.l1);
   }
   function hood(p, b, hx, hy) {
     const k = b.k, c = M.cloak;
@@ -362,12 +366,11 @@
   function warPaint(p, hx, hy, k) {
     for (const s of [-1, 1]) for (const d of [0, 1.4]) p.line(hx + s * 3.6 * k, hy + (0.8 + d) * k, hx + s * 5.4 * k, hy + (0.4 + d) * k, M.paint, true);
   }
-  function sash(p, b, by) { // banda de alarma, amarilla y negra
-    const k = b.k;
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12, x = -4.4 * k + 8.8 * k * t, y = by - 5 * k + 9 * k * t;
-      const c = i % 4 < 2 ? M.yellow.m : M.stripe;
-      p.over(x, y, c); p.over(x + 1, y, c); p.over(x, y + 1, i % 4 < 2 ? M.yellow.d1 : M.stripe);
+  function sash(p, b, by) { // faja de alarma, amarilla y negra, por debajo de los brazos: se ve entera
+    const k = b.k, w = R(4.8 * k), y0 = R(by + 2.6 * k);
+    for (let x = -w; x <= w; x++) for (let yy = 0; yy < 3; yy++) {
+      const dark = ((x + yy + 60) % 4) < 2;
+      p.over(x, y0 + yy, dark ? M.stripe : yy === 2 ? M.yellow.d1 : M.yellow.m);
     }
   }
 
@@ -397,14 +400,15 @@
       p.line(-4.6 * k, by - 4 * k, 4.6 * k, by + 3 * k, M.woodD.m);
       for (const t of [0.3, 0.55, 0.8]) p.ellipse(-4.6 * k + 9.2 * k * t, by - 4 * k + 7 * k * t, 1.3, 1.2, M.acorn, { sep: true });
     }
-    if (a.gear === 'silbato' && L >= 1) sash(p, b, by);
     if (a.gear === 'silbato' && L >= 2) medal(p, R(-2.6 * k), R(by + 1 * k));
     const ho = { blink: st === 'blink', angry: st === 'windup' && a.gear === 'honda', squint: st === 'windup' && a.gear === 'honda' };
     if (a.gear === 'silbato' && st !== 'idle' && st !== 'blink') { ho.puff = true; ho.closed = st === 'strike'; ho.mouth = 'o'; }
     const hd = headFor(p, b, 0, hy, ho);
     if (a.helmet === 'bellota') acornHelmet(p, b, 0, hy, L >= 2);
     if (a.helmet === 'gorra') cap(p, b, 0, hy);
-    if (a.scarf && L >= 1) scarf(p, b, R(hy + 5 * k), a.scarf === 'rojo' ? M.red : M.blue, 1);
+    if (a.scarf && L >= 1) scarf(p, b, R(hy + 5 * k), scarfCol(a.scarf), 1);
+    // La banda va antes que los brazos y el silbato (que quedan encima) pero después de la cabeza: se ve entera.
+    if (a.gear === 'silbato' && L >= 1) sash(p, b, by);
     if (a.gear === 'honda') {
       const ammo = b.cat ? M.stone : M.acorn;
       if (st === 'windup' || st === 'strike') {
@@ -451,6 +455,8 @@
         const c = i % 2 ? dark : (L >= 2 && i % 4 === 0 ? GOLD : cream), ca = Math.cos(ang), sa = Math.sin(ang);
         p.line(ca * 4 * k, cy + sa * 4 * k, ca * len, cy + sa * len, c);
         p.line(ca * 4 * k + 1, cy + sa * 4 * k, ca * (len - 3) + 1, cy + sa * (len - 3), c);
+        // Primera mejora: las puntas claras van teñidas de rojo, como la pintura de la cara.
+        if (L >= 1 && i % 2 === 0 && c !== GOLD) { p.line(ca * (len - 4), cy + sa * (len - 4), ca * len, cy + sa * len, M.paint); p.set(ca * (len - 3) + 1, cy + sa * (len - 3), M.paint); }
       }
     } else tail(p, b, 5.6 * k, by + 0.4 * k, o.sway, { bristle: true });
     p.ellipse(0, by, 8.2 * k, 5.2 * k, fur);
@@ -513,9 +519,9 @@
     chest(p, b, 0, by + 1.4 * k, (inhale ? 4.4 : 3.7) * k, 4.8 * k);
     for (const s of [-1, 1]) p.ellipse(s * 3 * k, -1.4, 2.3 * k, 1.7, pawCol(b), { sep: true });
     const hy = R(-16.6 * k) + o.dip - (shout ? 1 : 0);
-    if (L >= 1 && a.scarf) scarf(p, b, R(hy + 5.2 * k), M.blue, -1);
     if (L >= 2) medal(p, R(-3 * k), R(by - 1 * k));
     const hd = headFor(p, b, 0, hy, { blink: st === 'blink', closed: shout, mouth: shout ? 'howl' : 'none', puff: inhale });
+    if (L >= 1 && a.scarf) scarf(p, b, R(hy + 5.6 * k), scarfCol(a.scarf), -1); // después de la cabeza: si no, la tapa
     // megáfono de feria (nivel 1 y 2) o bocina de gramófono (nivel 3)
     const ang = shout ? -0.42 : inhale ? -0.08 : -0.2;
     const mx = 3, my = hd.ny + 3;
@@ -538,8 +544,8 @@
     for (const s of [-1, 1]) p.ellipse(s * 3 * k, -1.4, 2.3 * k, 1.7, pawCol(b), { sep: true });
     const hy = R(-16.4 * k) + o.dip;
     if (capeOn) hood(p, b, 0, hy);
-    if (a.scarf && L >= 1) scarf(p, b, R(hy + 5 * k), M.sand, -1);
     const hd = headFor(p, b, 0, hy, { blink: st === 'blink', squint: st === 'windup' || st === 'strike', puff: st === 'windup' });
+    if (a.scarf && L >= 1) scarf(p, b, R(hy + 5.4 * k), scarfCol(a.scarf), -1); // después de la cabeza: si no, la tapa
     if (a.goggles && L >= lvl(a.goggles, 1)) goggles(p, b, 0, hy);
     const pipeY = hd.ny + 2, len = R((a.gear === 'pajita' ? 14 : 16) * k + (L >= 2 ? 3 : 0));
     const tip = blowpipe(p, 1, pipeY, len, a.gear === 'pajita' ? 'pajita' : L >= 2 ? 'golden' : 'bambu', st === 'strike');

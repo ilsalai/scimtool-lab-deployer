@@ -259,12 +259,6 @@
       return best;
     }
 
-    /** ¿Hay algo a tiro? (sin armar listas: se pregunta en cada cuadro de la anticipación) */
-    hasCandidate() {
-      for (const e of this.game.enemies) if (this.canSee(e) && this.inRange(e)) return true;
-      return false;
-    }
-
     _land(dt) {
       const s = this.strike;
       s.t -= dt;
@@ -281,7 +275,13 @@
       this.anim = Math.max(0, this.anim - dt * 3);
       if (this.strike) this._land(dt);
       if (this.cooldown > WINDUP) { this.engaged = false; return; }
-      if (this.cooldown > 0) { this.engaged = this.hasCandidate(); return; }
+      if (this.cooldown > 0) {
+        // Anticipación: ya mira a quien va a atacar, para no tensar la honda hacia el lado vacío.
+        const next = this.def.attack === 'pulse' ? this.candidates()[0] : this.acquire();
+        this.engaged = !!next;
+        if (next && this.anim <= 0) this.facing = next.x >= this.x ? 1 : -1;
+        return;
+      }
       const st = this.stats;
 
       if (this.def.attack === 'pulse') {

@@ -94,7 +94,12 @@
       };
       watchDpr();
       // Si el juego queda oculto (otra app, pantalla bloqueada, otra pestaña): pausa y silencio.
-      document.addEventListener('visibilitychange', () => { if (document.hidden) this.alOcultarse(); });
+      // Al volver, el sonido regresa solo (la página ya tuvo su gesto): si no, reanudar con el teclado dejaba el juego mudo.
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.alOcultarse(); else TD.audio.unlock(); });
+      // Girar el teléfono a vertical tapa el juego con el aviso de girar: se pausa, igual que si se ocultara.
+      try {
+        matchMedia('(orientation: portrait) and (max-width: 540px) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) this.alOcultarse(); else TD.audio.unlock(); });
+      } catch (e) { /* navegador viejo */ }
       document.addEventListener('keydown', (e) => this.onKey(e));
       // Otra pestaña guardó la campaña: se relee para no pisar sus cambios con una copia vieja.
       window.addEventListener('storage', (e) => {
@@ -135,6 +140,7 @@
     onKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // atajos del navegador (zoom, pestañas, imprimir)
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      TD.audio.unlock(); // una tecla también es un gesto: quien juega con teclado no debe quedarse sin sonido
       const k = e.key;
       if (k === 'm' || k === 'M') { this.refreshSoundButton(TD.audio.toggle()); if (this.screen === 'pause') this.showPause(); return; }
       if (k === 'p' || k === 'P') { if (!this.screen || this.screen === 'pause') this.togglePause(); return; }
@@ -562,6 +568,7 @@
       for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === n);
       const one = $('#btn-speed'); // en el teléfono, un solo botón que va rotando
       one.textContent = `×${n}`; one.classList.toggle('fast', n > 1);
+      one.setAttribute('aria-label', `Velocidad ×${n}`);
     }
     refreshSoundButton(on) { const b = $('#btn-sound'); b.textContent = on ? '♪ Sonido' : '♪ Silencio'; b.classList.toggle('off', !on); }
 

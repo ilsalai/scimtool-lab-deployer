@@ -124,7 +124,7 @@
   T({ id: 'jerbo', role: 'sniper', faction: 'roedores', name: 'Jerbo', hotkey: '5', cost: 160, look: 'jerboa', base: 'tallrock',
     desc: 'Francotirador del desierto con cerbatana de espinas. Alcance enorme, golpe letal, muy lento. Atraviesa cualquier pelaje.',
     attack: 'projectile', projectile: 'dardo', projSpeed: 14, pierce: true, targeting: 'strong',
-    art: { pose: 'aim', gear: 'pajita', scarf: 'arena', goggles: 2 },
+    art: { pose: 'aim', gear: 'pajita', scarf: 'turquesa', goggles: 2 },
     levels: [
       { damage: 75, range: 4.5, rate: 0.35 },
       { damage: 120, range: 4.8, rate: 0.4, cost: 130 },

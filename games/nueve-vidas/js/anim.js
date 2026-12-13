@@ -109,10 +109,12 @@
     } else if (tw.engaged) state = 'windup';
 
     if (r.game.state === 'victory' && state !== 'pounce') {
-      // Ganaron: brincan con los brazos en alto.
+      // Ganaron: brincan. Solo los de cuerpo a cuerpo abren las garras: el cuadro de salto es suyo, y a
+      // los demás les quitaría el sombrero, el arma y los adornos a cada brinco.
       const hop = Math.abs(Math.sin(t * 7 + tw.seed * 3));
-      state = hop > 0.25 ? 'pounce' : 'idle';
+      state = def.attack === 'melee' && hop > 0.25 ? 'pounce' : 'idle';
       dy -= hop * 5;
+      sx *= 1 - 0.05 * hop; sy *= 1 + 0.07 * hop; // se estiran al subir
     }
     if (state === 'idle') {
       dip = Math.floor(t * 1.4 + tw.seed) % 2;

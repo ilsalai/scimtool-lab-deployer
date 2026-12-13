@@ -22,7 +22,8 @@ const { chromium } = (() => {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
-const [out, levelId = 'jardin-olvidado', waveArg = '5'] = process.argv.slice(2);
+// Por defecto, un nivel con el plantel completo: en los primeros no hay catapulta y faltarían fotos.
+const [out, levelId = 'patio-de-carga', waveArg = '8'] = process.argv.slice(2);
 if (!out) { console.error('Uso: node tools/combate.mjs <carpeta> [nivel] [oleada]'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
 const W = Number(process.env.W) || 1280, H = Number(process.env.H) || 800;
@@ -66,7 +67,9 @@ await page.evaluate((wave) => {
   g.state = 'countdown';
   g.startNextWave(false);
   for (let i = 0; i < 60 * 3; i++) g.update(1 / 60);
-  // que pasen los segundos de "recién construida"
+  // Que pasen los segundos de «recién construida». La edad de cada unidad se cuenta desde su primer
+  // dibujo, así que primero se dibuja una vez y después se adelanta el reloj.
+  ui.renderer.draw(0, {});
   ui.renderer.t += 2;
 }, Number(waveArg));
 
@@ -109,9 +112,14 @@ async function until(name, maxSecs = 40) {
 
 const todas = ['windup', 'disparo', 'impacto', 'caida', 'onda', 'salto', 'zarpazo', 'catapulta', 'estampon', 'estampon2', 'vineta'];
 const shots = process.env.SOLO ? process.env.SOLO.split(',') : todas;
+// Lo que el plantel del nivel no puede producir se salta de entrada, en vez de esperarlo 40 segundos.
+const plantel = await page.evaluate(() => ({ lob: TD.ui.game.towers.some((t) => t.def.attack === 'lob'), melee: TD.ui.game.towers.some((t) => t.def.attack === 'melee'), pulse: TD.ui.game.towers.some((t) => t.def.attack === 'pulse') }));
+const pide = { catapulta: 'lob', estampon: 'lob', estampon2: 'lob', salto: 'melee', zarpazo: 'melee', onda: 'pulse' };
+let faltan = 0;
 for (const name of shots) {
+  if (pide[name] && !plantel[pide[name]]) { console.log(`${name}: este nivel no tiene esa unidad`); if (process.env.SOLO) faltan++; continue; }
   const clip = await until(name);
-  if (!clip) { console.log(`${name}: no ocurrió`); continue; }
+  if (!clip) { console.log(`${name}: no ocurrió`); faltan++; continue; }
   await page.waitForTimeout(60);
   await page.screenshot({ path: path.join(out, `${name}.png`), clip });
   console.log(`${name}: listo`);
@@ -119,4 +127,5 @@ for (const name of shots) {
 await page.screenshot({ path: path.join(out, 'tablero.png') });
 await browser.close();
 if (errors.length) { console.log('ERRORES:'); for (const e of [...new Set(errors)].slice(0, 12)) console.log(' -', e); process.exit(1); }
+if (faltan) { console.log(`Faltaron ${faltan} fotos. Capturas en ${out}`); process.exit(1); }
 console.log('Sin errores. Capturas en', out);
