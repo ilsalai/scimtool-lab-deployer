@@ -66,6 +66,10 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 .speed button { background: transparent; border: 0; padding: 5px 9px; color: var(--muted); font-weight: 700; }
 .speed button.active { background: var(--accent); color: var(--accent-ink); }
 #btn-sound.off { opacity: 0.55; }
+#btn-speed, .lives-n { display: none; }
+#btn-speed.fast { color: var(--accent); border-color: var(--accent); }
+.lives-n { align-items: center; gap: 3px; font-size: 15px; }
+.lives-n .life svg { width: 15px; height: 15px; fill: var(--accent); display: block; }
 
 /* --------------------------------------------------------------- botones */
 .btn {
@@ -125,6 +129,15 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 .tp-row .next { color: var(--accent); font-style: normal; font-weight: 600; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 .field select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.field.prio { flex-direction: column; align-items: stretch; gap: 4px; }
+.field.prio b { color: var(--text); font-weight: 600; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; min-width: 0; background: transparent; border: 0; border-right: 1px solid var(--line); padding: 5px 2px 3px; color: var(--muted); }
+.seg svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tp-row small { font-size: 11px; opacity: 0.75; }
+.tp-actions .btn { white-space: nowrap; }
+.seg button:last-child { border-right: 0; }
+.seg button.active { background: var(--accent); color: var(--accent-ink); }
 .tp-actions { display: flex; gap: 8px; }
 .tp-actions .btn { flex: 1; padding: 8px 6px; font-size: 13px; }
 
@@ -232,6 +245,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   #stage { flex-direction: column; overflow: auto; }
   #canvas-wrap { flex: none; min-height: 0; }
   #sidebar { width: auto; border-left: none; border-top: 1px solid var(--line); overflow: visible; }
+  #wave-panel { order: -1; } /* el botón de la oleada, justo debajo del tablero */
   .hud-center .level-name { display: none; }
   .hud-left .chip-name { display: none; }
   #hud { gap: 6px 10px; padding: 6px 8px; flex-wrap: wrap; }
@@ -249,45 +263,80 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .screen { padding: 18px; }
 }
 
-/* Teléfono en horizontal: barra delgada arriba, tablero lo más grande posible y un panel
-   derecho compacto. La unidad elegida reemplaza a la tienda; la oleada queda fija abajo. */
+/* Teléfono en horizontal: el tablero ocupa todo el alto. Encima de su margen decorativo flotan, a la
+   izquierda, las vidas, la moneda y la oleada, y a la derecha, la velocidad y la pausa. La columna
+   derecha es «la mano», al alcance del pulgar: la tienda (o la unidad elegida, que la reemplaza) y,
+   fijo abajo, el botón de la oleada. */
 @media (orientation: landscape) and (max-height: 540px) {
   body { font-size: 13px; }
-  #hud { padding: 3px 10px; gap: 8px; }
-  .hud-left, .hud-right { gap: 8px; }
-  .hud-center { flex-direction: row; gap: 14px; }
-  .hud-center .level-name, .chip-name, #btn-menu .lbl, #btn-sound { display: none; }
-  .char-chip canvas { width: 32px; height: 32px; }
-  .lives .life svg { width: 12px; height: 12px; }
-  .stat #hud-cans, .stat #hud-wave { font-size: 15px; }
-  #canvas-wrap { padding: 4px; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) clamp(196px, 28vw, 252px); grid-template-rows: minmax(0, 1fr); }
+  #stage { display: contents; }
+  #canvas-wrap { grid-column: 1; grid-row: 1; padding: 4px; }
   #game { border-radius: 8px; }
-  #sidebar { width: clamp(188px, 27vw, 250px); padding: 6px; gap: 6px; }
-  .panel { padding: 8px; border-radius: 10px; }
-  #shop h3, #shop .hint, .card-role, .card .hotkey, #tp-record, .tp-type { display: none; }
-  .cards { grid-template-columns: 1fr 1fr; gap: 5px; }
-  .card { flex-direction: row; justify-content: flex-start; gap: 2px; padding: 3px 4px; min-height: 50px; text-align: left; }
-  .card canvas { width: 44px; height: 42px; flex: none; }
-  .card-body { min-width: 0; }
-  .card-name { font-size: 11px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
+  #hud {
+    grid-column: 1; grid-row: 1; align-self: start; z-index: 4; pointer-events: none;
+    background: none; border: 0; padding: 6px 9px; gap: 5px; justify-content: flex-start; align-items: flex-start;
+  }
+  .hud-left { display: contents; }
+  .char-chip, .stat, .hud-right > .btn {
+    pointer-events: auto; background: rgba(15, 22, 17, 0.82); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+  .char-chip { gap: 5px; padding: 2px 10px 2px 2px; height: 34px; }
+  .char-chip canvas { width: 28px; height: 28px; box-shadow: 0 0 0 1.5px var(--accent); }
+  .hud-center { flex-direction: row; }
+  .hud-stats { gap: 5px; }
+  .stat { padding: 0 11px 0 9px; height: 34px; }
+  .stat #hud-cans, .stat #hud-wave { font-size: 15px; }
+  .stat:nth-child(2)::before { content: "⚑"; color: var(--muted); font-size: 13px; }
+  .hud-right { margin-left: auto; gap: 5px; }
+  .hud-center .level-name, .chip-name, #btn-menu, #btn-sound, .stat .lbl, #hud-lives, #speed, claude-share { display: none; }
+  #btn-speed { display: inline-block; font-size: 14px; }
+  .lives-n { display: flex; }
+  .hud-right > .btn { min-width: 40px; min-height: 36px; padding: 4px 10px; }
+  #toasts { top: 46px; gap: 4px; }
+  .toast { font-size: 12.5px; padding: 6px 10px; }
+
+  #sidebar { grid-column: 2; grid-row: 1; width: auto; padding: 6px; gap: 6px; min-height: 0; }
+  .panel { padding: 6px; border-radius: 10px; }
+  #shop h3, #shop .hint, .card .hotkey, #tp-record, .tp-type { display: none; }
+  /* la tienda es una lista: retrato, nombre y oficio, precio */
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 2px 8px 2px 4px; min-height: 46px; text-align: left; }
+  .card canvas { width: 42px; height: 40px; flex: none; }
+  .card-body { min-width: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; }
+  .card-name { font-size: 13px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-role { font-size: 10.5px; grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-cost { grid-column: 2; grid-row: 1 / 3; font-size: 14px; }
   body.has-sel #shop { display: none; }
   .tp-head { margin-bottom: 4px; gap: 8px; }
   .tp-head canvas { width: 44px; height: 44px; }
-  .tp-name { font-size: 14px; }
-  .tp-stats { font-size: 11.5px; gap: 1px; margin-bottom: 4px; }
+  .tp-name { font-size: 15px; }
+  .tp-stats { font-size: 12.5px; gap: 1px; margin-bottom: 6px; }
   .field { margin-bottom: 6px; font-size: 12px; }
-  .tp-actions .btn { padding: 6px 4px; font-size: 12.5px; }
+  .tp-actions { gap: 6px; }
+  .tp-actions .btn { padding: 6px 2px; font-size: 12.5px; }
   #wave-panel { margin-top: auto; }
   #wave-title, #wave-preview, #wave-text { display: none; }
   .countdown { margin: 0 0 6px; }
   #btn-wave { padding: 9px 8px; font-size: 14px; }
-  #toasts { top: 8px; gap: 4px; }
-  .toast { font-size: 12.5px; padding: 6px 10px; }
   .overlay { padding: 8px; }
   .screen { padding: 14px 18px; border-radius: 14px; }
   .title { font-size: 32px; }
   .title-row canvas { width: 80px; height: 80px; }
   h2 { font-size: 21px; }
+}
+/* Teléfonos angostos: en la lista sobra el icono de la moneda (el número amarillo ya lo dice) y así cabe el nombre entero. */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+  .card-cost svg { display: none; }
+  .card-name { font-size: 12px; }
+  .card-role { font-size: 10px; }
+  .card { gap: 4px; padding-right: 6px; }
+}
+/* Los teléfonos más bajos (iPhone SE): la lista de la tienda se aprieta un poco para que quepa entera. */
+@media (orientation: landscape) and (max-height: 380px) {
+  .card { min-height: 42px; }
+  .card canvas { width: 38px; height: 36px; }
 }
 
 /* Teléfono en vertical: se juega en horizontal. */
@@ -305,13 +354,17 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 @media (pointer: coarse) {
   .btn.small, .speed button { min-height: 44px; min-width: 44px; }
   .speed button { padding: 5px 10px; }
-  .tp-actions .btn, #btn-wave { min-height: 44px; }
+  .tp-actions .btn, #btn-wave, .seg button { min-height: 44px; }
   .field select { min-height: 40px; }
   .card { min-height: 52px; }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
-  .btn.small, .speed button { min-height: 40px; min-width: 40px; }
-  .speed button { padding: 4px 8px; }
+  .card { min-height: 46px; }
+  .hud-right > .btn { min-height: 40px; min-width: 44px; }
+  .seg button { min-height: 40px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 380px) {
+  .card { min-height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #rotate svg { animation: none; }

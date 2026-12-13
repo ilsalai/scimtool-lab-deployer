@@ -86,6 +86,11 @@
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
       document.addEventListener('pointerdown', () => TD.audio.unlock(), { capture: true });
       window.addEventListener('resize', () => this.fitCanvas());
+      // Pasar la ventana a una pantalla con otra densidad no dispara «resize»: se vigila aparte.
+      const watchDpr = () => {
+        try { matchMedia(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { this.fitCanvas(); watchDpr(); }, { once: true }); } catch (e) { /* navegador viejo */ }
+      };
+      watchDpr();
       // Si el juego queda oculto (otra app, pantalla bloqueada, otra pestaña): pausa y silencio.
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) return;
@@ -110,12 +115,16 @@
       $('#btn-sound').addEventListener('click', () => this.refreshSoundButton(TD.audio.toggle()));
       this.refreshSoundButton(TD.audio.enabled);
       for (const b of document.querySelectorAll('#speed button')) b.addEventListener('click', () => this.setSpeed(Number(b.dataset.speed)));
+      $('#btn-speed').addEventListener('click', () => this.setSpeed((this.speed % 3) + 1));
       $('#btn-wave').addEventListener('click', () => this.startWave());
       $('#btn-upgrade').addEventListener('click', () => { if (!this.game || !this.selected || !this.game.upgrade(this.selected)) TD.audio.play('error'); });
       $('#btn-sell').addEventListener('click', () => { if (this.game && this.selected) this.game.sell(this.selected); });
-      $('#tp-targeting').addEventListener('change', (e) => {
-        if (this.selected) this.selected.targeting = e.target.value;
-        e.target.blur(); // si conserva el foco, se come los atajos de teclado
+      $('#tp-targeting').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b || !this.selected) return;
+        this.selected.targeting = b.dataset.v;
+        TD.audio.play('click');
+        this.refreshTowerPanel();
       });
       $('#overlay').addEventListener('click', (e) => {
         const b = e.target.closest('[data-action]');
@@ -185,6 +194,7 @@
         case 'quality':
           TD.Renderer.saveQuality(data.q);
           if (this.renderer) this.renderer.setQuality(data.q);
+          this.redraw = true;
           this.showPause();
           break;
         case 'switch-dev': {
@@ -503,11 +513,13 @@
 
     fitCanvas() {
       if (!this.renderer) return;
-      const wrap = $('#canvas-wrap');
-      const w = wrap.clientWidth - 16, h = wrap.clientHeight - 16;
-      // En columna (pantallas estrechas) el alto del contenedor lo da el propio canvas: solo manda el ancho.
+      const wrap = $('#canvas-wrap'), cs = getComputedStyle(wrap);
+      const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      // En columna (ventanas altas) el alto del contenedor lo da el propio canvas: solo manda el ancho.
       const column = getComputedStyle($('#stage')).flexDirection === 'column';
       this.renderer.fit(Math.max(200, w), !column && h > 160 ? h : 1e9);
+      this.redraw = true; // cambiar de tamaño vacía el lienzo: hay que pintarlo aunque haya un menú abierto
     }
 
     togglePause() {
@@ -521,6 +533,8 @@
     setSpeed(n) {
       this.speed = n;
       for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('active', Number(b.dataset.speed) === n);
+      const one = $('#btn-speed'); // en el teléfono, un solo botón que va rotando
+      one.textContent = `×${n}`; one.classList.toggle('fast', n > 1);
     }
     refreshSoundButton(on) { const b = $('#btn-sound'); b.textContent = on ? '♪ Sonido' : '♪ Silencio'; b.classList.toggle('off', !on); }
 
@@ -601,15 +615,19 @@
       const f1 = TD.util.fmt1;
       const rows = [
         ['Daño', st.damage, nx && nx.damage],
-        ['Alcance', `${f1(st.range)} casillas`, nx && `${f1(nx.range)} casillas`],
+        ['Alcance <small>casillas</small>', f1(st.range), nx && f1(nx.range)],
         ['Cadencia', `${f1(st.rate)}/s`, nx && `${f1(nx.rate)}/s`],
       ];
-      if (st.splash) rows.push(['Área', `${f1(st.splash)} casillas`, nx && `${f1(nx.splash)} casillas`]);
+      if (st.splash) rows.push(['Área <small>casillas</small>', f1(st.splash), nx && f1(nx.splash)]);
       if (st.slow) rows.push(['Frena', `${Math.round(st.slow * 100)} % · ${f1(st.slowDuration)} s`, nx && `${Math.round(nx.slow * 100)} % · ${f1(nx.slowDuration)} s`]);
       if (t.def.pierce) rows.push(['Especial', 'Ignora la armadura']);
       if (t.def.detectsHidden) rows.push(['Especial', 'Detecta ocultos']);
       $('#tp-stats').innerHTML = rows.map(([k, v, n]) => `<div class="tp-row"><span>${k}</span><b>${v}${n != null && String(n) !== String(v) ? ` <i class="next">→ ${n}</i>` : ''}</b></div>`).join('');
-      $('#tp-targeting').value = t.targeting;
+      for (const b of $('#tp-targeting').children) {
+        const on = b.dataset.v === t.targeting;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
+        if (on) $('#tp-targeting-name').textContent = b.dataset.name;
+      }
       const up = $('#btn-upgrade');
       up.textContent = t.canUpgrade ? `Mejorar · ${t.upgradeCost}` : 'Nivel máximo';
       up.disabled = !t.canUpgrade || this.game.cans < t.upgradeCost;
@@ -661,7 +679,11 @@
       if (this._cans !== g.cans) { this._cans = g.cans; $('#hud-cans').textContent = g.cans; this.refreshShop(); if (this.selected) { const up = $('#btn-upgrade'); up.disabled = !this.selected.canUpgrade || g.cans < this.selected.upgradeCost; } }
       const wave = `${g.currentWaveNumber}/${g.totalWaves}`;
       if (this._wave !== wave) { this._wave = wave; $('#hud-wave').textContent = wave; }
-      if (this._lives !== g.lives) { this._lives = g.lives; $('#hud-lives').innerHTML = this.livesHTML(g.lives, g.faction); }
+      if (this._lives !== g.lives) {
+        this._lives = g.lives;
+        $('#hud-lives').innerHTML = this.livesHTML(g.lives, g.faction);
+        $('#hud-lives-n').innerHTML = `<span class="life">${g.faction.id === 'gatos' ? ICONS.paw : ICONS.star}</span><b>${g.lives}</b>`;
+      }
       if (this.selected && this.game.towers.includes(this.selected)) $('#tp-record').textContent = `${plural(this.selected.kills, 'baja', 'bajas')} · ${Math.round(this.selected.damageDealt)} de daño`;
       this.refreshCountdown();
     }
@@ -774,15 +796,17 @@
     /* ------------------------------------------------------------- bucle */
     loop(ts) {
       requestAnimationFrame((t) => this.loop(t));
-      const dt = Math.min(0.05, Math.max(0, (ts - this.lastTs) / 1000) || 0);
+      const gap = this.lastTs ? ts - this.lastTs : 0; // milisegundos reales entre cuadros: con eso se mide si el equipo da abasto
+      const dt = Math.min(0.05, Math.max(0, gap / 1000) || 0);
       this.lastTs = ts;
       if (!this.game || !this.renderer) return;
-      // Detrás de un menú el tablero queda quieto: se dibuja una vez y no se gasta batería.
-      if (this.screen) { if (this._under === this.screen) return; this._under = this.screen; } else this._under = null;
+      // Detrás de un menú el tablero queda quieto: se dibuja una vez (y otra si cambió de tamaño) y no se gasta batería.
+      if (this.screen) { if (this._under === this.screen && !this.redraw) return; this._under = this.screen; } else this._under = null;
+      this.redraw = false;
       // Pausa de impacto: unas centésimas congeladas tras un golpe fuerte (la sacudida sigue).
       const still = this.screen || TD.anim.frozen();
       if (!still) for (let i = 0; i < this.speed; i++) this.game.update(dt);
-      this.renderer.draw(still ? 0 : dt * this.speed, { hover: this.hover, placing: this.placing, selected: this.selected });
+      this.renderer.draw(still ? 0 : dt * this.speed, { hover: this.hover, placing: this.placing, selected: this.selected, confirm: !!(this.placing && this.touchTile) }, still ? 0 : gap);
       this.updateHUD();
     }
   }

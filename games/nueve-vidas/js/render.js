@@ -62,7 +62,7 @@
       this.K = 2;
       this.quality = Renderer.loadQuality();
       this.autoLevel = 0;              // 0 = todo; 1 = sin desenfoque; 2 = además menos resolución y sin rayos
-      this.frameMs = 16; this.slowFrames = 0;
+      this.frameMs = 16; this.drawMs = 0; this.slowFrames = 0; this.wall = 0;
       this.items = [];
       // Perros que miran desde el borde: aparecen a partir de su oleada y nunca interactúan.
       this.watchers = watchers.map((w, i) => ({
@@ -71,6 +71,7 @@
         seed: i * 7.31 + 1.7, shown: 0,
       }));
       this.buildProps();
+      this.bakeShadows();
       this.initParticles();
       this.light = document.createElement('canvas');
       this.light.width = Math.ceil(this.W / 2); this.light.height = Math.ceil(this.H / 2);
@@ -94,8 +95,7 @@
       this.K = K;
       this.canvas.width = this.W * K;
       this.canvas.height = this.H * K;
-      this.blur.width = this.canvas.width; this.blur.height = this.canvas.height;
-      this.vignette = null; this.bandGrad = null;
+      this.bandGrad = null;
     }
     resize() { if (this.lastBox) this.fit(this.lastBox[0], this.lastBox[1]); }
 
@@ -218,23 +218,51 @@
         if (!groundAt(x, y) || !groundAt(x - 6, y) || !groundAt(x + 6, y) || !far(x, y, kind === 'shelf' ? 46 : 26)) continue;
         placed.push({ x, y }); add(this.sceneryProp(kind, Math.floor(rnd(n++) * 1000), Math.round(x), Math.round(y)));
       }
-      // franjas laterales: solo cosas bajas
+      // Caja opaca de una pieza, en coordenadas del tablero (con volteo).
+      const boxOf = (p) => {
+        const sp = p.spr, b = bboxOf(sp);
+        return { l: p.flip ? p.x + sp.ox - b.x - b.w : p.x - sp.ox + b.x, t: p.y - sp.oy + b.y, w: b.w, h: b.h };
+      };
+      // franjas laterales: solo cosas bajas, y sin meterse en la primera ni en la última columna
       for (let i = 0; i < 9; i++) {
         const left = rnd(n++) < 0.5, x = left ? -m.l + 3 + rnd(n++) * (m.l - 6) : this.mw + 3 + rnd(n++) * (m.r - 6), y = rnd(n++) * this.mh;
         let kind = pick(rnd(n++));
         if (tall.has(kind) || kind === 'car') kind = list.some(([k]) => k === 'bush') ? 'bush' : 'rubble';
         if (!groundAt(x, y) || !far(x, y, 48)) continue;
-        placed.push({ x, y }); add(this.sceneryProp(kind, Math.floor(rnd(n++) * 1000), Math.round(x), Math.round(y)));
+        const p = this.sceneryProp(kind, Math.floor(rnd(n++) * 1000), Math.round(x), Math.round(y));
+        if (!p) continue;
+        const b = boxOf(p);
+        if (left) p.x -= Math.max(0, b.l + b.w); else p.x += Math.max(0, this.mw - b.l); // el borde interior no cruza el tablero
+        placed.push({ x: p.x, y: p.y }); add(p);
       }
-      // primer plano: copas y siluetas que asoman por el borde inferior
+      // primer plano: copas y siluetas que asoman por el borde inferior, cortadas por el lienzo
       for (let i = 0; i < 26; i++) {
         const x = -m.l + rnd(n++) * w, kind = pick(rnd(n++));
         const big = tall.has(kind);
         const y = big ? this.mh + m.b + 24 + rnd(n++) * 10 : this.mh + 8 + rnd(n++) * (m.b - 6);
         if (!groundAt(x, this.mh + m.b - 2) || !groundAt(x - 8, this.mh + m.b - 2) || !groundAt(x + 8, this.mh + m.b - 2) || !far(x, y, big ? 44 : 28)) continue;
         if (kind === 'lamp' || kind === 'antenna' || kind === 'car') continue;
-        placed.push({ x, y }); add(this.sceneryProp(kind, Math.floor(rnd(n++) * 1000), Math.round(x), Math.round(y)));
+        const p = this.sceneryProp(kind, Math.floor(rnd(n++) * 1000), Math.round(x), Math.round(y));
+        if (!p) continue;
+        const b = boxOf(p);
+        if (!big && b.t < this.mh) p.y += this.mh - b.t; // su tope queda debajo de la última fila: no tapa unidades
+        placed.push({ x: p.x, y: p.y }); add(p);
       }
+    }
+
+    /** Sombras del escenario fijo, horneadas una vez (a doble resolución de arte) en vez de dibujarse en cada cuadro. */
+    bakeShadows() {
+      const sh = this.mood.shadow, Q = 2;
+      const cv = document.createElement('canvas');
+      cv.width = this.W * Q; cv.height = this.H * Q;
+      const c = cv.getContext('2d');
+      c.imageSmoothingEnabled = true;
+      for (const p of this.props) {
+        if (p.ground) continue;
+        c.setTransform(p.flip ? -Q : Q, 0, Q * sh.c, Q * sh.d, (p.x + this.ox) * Q, (p.y + this.oy) * Q);
+        c.drawImage(SPR.mask(p.spr, 'shadow', SHADOW_COLOR), -p.spr.ox, -p.spr.oy);
+      }
+      this.shadowLayer = cv;
     }
 
     initParticles() {
@@ -270,9 +298,12 @@
     }
 
     /* ------------------------------------------------------- cada cuadro */
-    draw(dt, ui = {}) {
+    /** gapMs: milisegundos reales desde el cuadro anterior (0 si no se sabe). */
+    draw(dt, ui = {}, gapMs = 0) {
+      if (this.pendingFit) { this.pendingFit = false; if (this.lastBox) this.fit(this.lastBox[0], this.lastBox[1]); }
       const ctx = this.ctx, K = this.K, g = this.game, map = this.map, W = this.W, H = this.H;
       const t0 = globalThis.performance ? performance.now() : 0;
+      this.wall = t0 / 1000; // reloj real: lo que late aunque el juego esté en pausa
       this.t += dt;
       const t = this.t;
       const hi = this.quality !== 'bajo' && this.autoLevel < 2;
@@ -307,10 +338,6 @@
         const tw = g.towerAt(ui.hover.c, ui.hover.r);
         if (tw) this.drawRange(ctx, tw.x, tw.y, tw.rangePx, '255,255,255', 0.3);
       }
-      if (ui.placing && ui.hover) {
-        const ok = g.canBuild(ui.placing, ui.hover.c, ui.hover.r);
-        this.drawRange(ctx, (ui.hover.c + 0.5) * TILE, (ui.hover.r + 0.5) * TILE, ui.placing.levels[0].range * TILE, ok ? '150,240,150' : '250,110,110', 0.7);
-      }
 
       // Lista de dibujables, de atrás hacia adelante.
       const items = this.items;
@@ -334,7 +361,9 @@
       const sh = this.mood.shadow;
       ctx.imageSmoothingEnabled = true;
       ctx.globalAlpha = sh.a;
-      for (const it of items) this.drawShadow(ctx, it, sh);
+      ctx.setTransform(K / 2, 0, 0, K / 2, (this.ox - ox0) * K, (this.oy - oy0) * K);
+      ctx.drawImage(this.shadowLayer, 0, 0);
+      for (const it of items) if (!it.prop) this.drawShadow(ctx, it, sh);
       ctx.globalAlpha = 1;
       ctx.imageSmoothingEnabled = false;
 
@@ -347,7 +376,6 @@
       }
       for (const p of g.projectiles) this.drawProjectile(ctx, p);
       for (const fx of g.effects) this.drawEffect(ctx, fx);
-      if (ui.placing && ui.hover) this.drawGhost(ctx, ui.placing, ui.hover, t);
 
       // Luz del nivel.
       this.applyLight(ctx, t);
@@ -357,19 +385,30 @@
       if (this.quality === 'alto' && this.autoLevel === 0 && this.canBlur) this.tiltShift(ctx);
       this.drawVignette(ctx);
 
+      // Por encima de la luz, para que se lea igual de día que de noche: dónde va la unidad y hasta dónde llega.
+      if (ui.placing && ui.hover) {
+        const ok = g.canBuild(ui.placing, ui.hover.c, ui.hover.r);
+        this.gameT(ctx);
+        this.drawRange(ctx, (ui.hover.c + 0.5) * TILE, (ui.hover.r + 0.5) * TILE, ui.placing.levels[0].range * TILE, ok ? '150,240,150' : '250,110,110', 0.8);
+        this.drawGhost(ctx, ui.placing, ui.hover, t, ok, !!ui.confirm);
+      }
+
       // Por encima de todo, nítido: barras de vida, nombres, textos.
       this.drawOverlay(ctx, t);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       this.ox = ox0; this.oy = oy0;
 
-      // Si el equipo no da abasto, los efectos más caros se apagan solos, por etapas.
-      if (t0 && dt > 0) {
-        this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
-        if (this.frameMs > 24) this.slowFrames++; else this.slowFrames = Math.max(0, this.slowFrames - 1);
+      // Si el equipo no da abasto, los efectos más caros se apagan solos, por etapas. Se mide el tiempo
+      // real entre cuadros (el canvas pinta en diferido: lo que tarda este código no dice nada de la GPU).
+      // Se ignoran los saltos largos (pestaña oculta) y no se castiga una pantalla de 30 cuadros por segundo.
+      if (t0) this.drawMs = this.drawMs * 0.9 + (performance.now() - t0) * 0.1;
+      if (dt > 0 && gapMs > 0 && gapMs < 250) {
+        this.frameMs = this.frameMs * 0.9 + gapMs * 0.1;
+        if (this.frameMs > 36) this.slowFrames++; else this.slowFrames = Math.max(0, this.slowFrames - 1);
         if (this.slowFrames > 90 && this.autoLevel < 2) {
           this.autoLevel++; this.slowFrames = 0; this.frameMs = 16;
-          if (this.autoLevel === 2 && this.lastBox) this.fit(this.lastBox[0], this.lastBox[1]);
+          if (this.autoLevel === 2) this.pendingFit = true; // la escala baja al empezar el cuadro siguiente
         }
       }
     }
@@ -567,13 +606,25 @@
       ctx.globalAlpha = 1;
     }
 
-    drawGhost(ctx, def, hover, t) {
+    /** La unidad que se está por colocar. confirm: en táctil, falta el segundo toque para confirmar. */
+    drawGhost(ctx, def, hover, t, ok, confirm) {
       const ax = Math.round((hover.c + 0.5) * ART), ay = Math.round((hover.r + 0.5) * ART) + 9;
       const base = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, 0, 'idle', 0, [0, 1, 0, -1][Math.floor(t * 1.5) % 4]);
-      ctx.globalAlpha = this.game.canBuild(def, hover.c, hover.r) ? 0.75 : 0.4;
+      ctx.globalAlpha = ok ? 0.8 : 0.45;
       this.blit(ctx, base.cv, base, ax, ay, false);
       this.blit(ctx, unit.cv, unit, ax + base.seatX, ay + base.seatY, false);
       ctx.globalAlpha = 1;
+      if (!confirm && ok) return;
+      // Insignia sobre la cabeza: una palomita que late (toca otra vez para colocar) o una equis (aquí no se puede).
+      this.artT(ctx);
+      const bx = ax, by = ay + base.seatY - 34 + (ok ? Math.round(Math.sin(this.wall * 6) * 1.5) : 0);
+      ctx.fillStyle = '#17131c'; ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = ok ? '#58c96a' : '#e5484d'; ctx.beginPath(); ctx.arc(bx, by, 6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (ok) { ctx.moveTo(bx - 3, by); ctx.lineTo(bx - 1, by + 2.5); ctx.lineTo(bx + 3, by - 2.5); }
+      else { ctx.moveTo(bx - 2.5, by - 2.5); ctx.lineTo(bx + 2.5, by + 2.5); ctx.moveTo(bx + 2.5, by - 2.5); ctx.lineTo(bx - 2.5, by + 2.5); }
+      ctx.stroke();
     }
 
     /* ---------------------------------------------------------------- luz */
@@ -761,6 +812,7 @@
     /** Desenfoque del margen de arriba y de abajo: da el aire de maqueta del HD-2D sin tapar el tablero. */
     tiltShift(ctx) {
       const b = this.bctx, w = this.canvas.width, h = this.canvas.height;
+      if (this.blur.width !== w || this.blur.height !== h) { this.blur.width = w; this.blur.height = h; this.bandGrad = null; }
       b.setTransform(1, 0, 0, 1, 0, 0);
       b.globalAlpha = 1;
       b.globalCompositeOperation = 'copy';
@@ -776,6 +828,21 @@
         this.bandGrad = gr;
       }
       b.fillStyle = this.bandGrad; b.fillRect(0, 0, w, h);
+      // Lo vivo de la primera fila (unidades, enemigos, jefes) asoma al margen: su silueta se recorta
+      // de la copia desenfocada para que quede nítida.
+      b.globalCompositeOperation = 'destination-out';
+      const edge = TILE * 1.2, g = this.game;
+      for (const tw of g.towers) {
+        if (tw.y > edge && tw.anim <= 0) continue;
+        const st = this.towerSprites(tw, this.t), ax = Math.round(tw.x * S), ay = Math.round(tw.y * S) + 9;
+        this.blit(b, SPR.mask(st.base, 'shadow', SHADOW_COLOR), st.base, ax, ay, false);
+        this.blitS(b, SPR.mask(st.unit, 'shadow', SHADOW_COLOR), st.unit, Math.round(ax + st.base.seatX * (1 - st.lift) + st.dx), Math.round(ay + st.base.seatY * (1 - st.lift) + st.dy), st.flip, st.sx, st.sy);
+      }
+      for (const e of g.enemies) {
+        if (e.y > edge || e.hidden) continue;
+        const es = this.enemySprite(e);
+        this.blit(b, SPR.mask(es.spr, 'shadow', SHADOW_COLOR), es.spr, Math.round(e.x * S), Math.round(e.y * S) + 5, es.flip);
+      }
       b.globalCompositeOperation = 'source-over';
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -786,8 +853,9 @@
       const w = this.canvas.width, h = this.canvas.height, m = this.mood;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!this.vignette) {
-        const v = document.createElement('canvas'); v.width = w; v.height = h;
+        const v = document.createElement('canvas'); v.width = Math.ceil(this.W / 2); v.height = Math.ceil(this.H / 2);
         const c = v.getContext('2d');
+        c.scale(v.width / w, v.height / h);
         // bruma de distancia arriba, y esquinas oscurecidas
         const hz = c.createLinearGradient(0, 0, 0, h * 0.34);
         hz.addColorStop(0, `rgba(${m.haze},0.3)`); hz.addColorStop(1, `rgba(${m.haze},0)`);
@@ -798,7 +866,9 @@
         this.vignette = v;
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(this.vignette, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.vignette, 0, 0, w, h);
+      ctx.imageSmoothingEnabled = false;
     }
 
     /* -------------------------------------------------- capa de interfaz */

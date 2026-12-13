@@ -99,7 +99,7 @@ for (const lv of levels) {
   const file = path.join(out, `nivel-${lv.id}.png`);
   if (process.env.CROP) await page.locator('#game').screenshot({ path: file });
   else await page.screenshot({ path: file });
-  const ms = await page.evaluate(() => Math.round(TD.ui.renderer.frameMs));
+  const ms = await page.evaluate(() => { const r = TD.ui.renderer; return `${Math.round(r.frameMs)} entre cuadros, ${r.drawMs.toFixed(1)} de dibujo`; });
   console.log(`${lv.id}: oleada ${st.wave} · ${st.enemies} enemigos · K ${st.K} · ${ms} ms por cuadro`);
 }
 
