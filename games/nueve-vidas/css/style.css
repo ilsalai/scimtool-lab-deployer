@@ -325,7 +325,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .stat #hud-cans, .stat #hud-wave { font-size: 15px; }
   .stat:nth-child(2)::before { content: "⚑"; color: var(--muted); font-size: 13px; }
   .hud-right { margin-left: auto; gap: 5px; }
-  .hud-center .level-name, .chip-name, #btn-menu, #btn-sound, .stat .lbl, #hud-lives, #speed, claude-share { display: none; }
+  .hud-center .level-name, .chip-name, #btn-menu, #btn-sound, .stat .lbl, #hud-lives, #speed, .hud-right > [data-solo-web] { display: none; }
   #btn-speed { display: inline-block; font-size: 14px; }
   .lives-n { display: flex; }
   .hud-right > .btn { min-width: 40px; min-height: 34px; height: 34px; padding: 0 10px; }

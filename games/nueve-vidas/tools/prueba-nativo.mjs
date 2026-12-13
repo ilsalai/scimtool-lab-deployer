@@ -136,6 +136,20 @@ function vigilar(page, donde) {
 const listo = (page) => page.waitForFunction(() => globalThis.TD && TD.ui && TD.ui.screen, null, { timeout: 15000 });
 const local = (page, k) => page.evaluate((key) => localStorage.getItem(key), k);
 
+/* --------------------------------------------- la copia que viaja a la app */
+// El juego tiene que poder empaquetarse siempre: si una línea nueva nombra la plataforma web o una
+// dirección de internet, preparar-www.mjs se niega y nadie se entera hasta el día de publicar.
+{
+  const { spawnSync } = await import('node:child_process');
+  const { existsSync } = await import('node:fs');
+  const guion = path.join(here, '..', '..', 'nueve-vidas-app', 'scripts', 'preparar-www.mjs');
+  console.log('\nLa copia para la app');
+  if (existsSync(guion) && !process.env.RAIZ) {
+    const r = spawnSync(process.execPath, [guion, '--sin-capacitor'], { encoding: 'utf8' });
+    comprobar('la copia de prueba se arma sin errores (nada nombra la web ni pide internet)', r.status === 0, (r.stderr || r.stdout || '').trim().split('\n').slice(-6).join(' | '));
+  } else console.log('  · no se comprueba: no está games/nueve-vidas-app o se pidió otra RAIZ');
+}
+
 const browser = await chromium.launch();
 
 /* ================================================================== web */

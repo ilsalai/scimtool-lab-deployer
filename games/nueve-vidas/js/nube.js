@@ -129,6 +129,11 @@
       clearTimeout(this.timer);
       try { await this.ref.set({ v: 1, updated: Date.now(), save: null }); } catch (e) { /* se reintenta con la próxima partida */ }
     },
+
+    /** Fila «Compartir» de la pausa: solo existe donde la plataforma pone el botón. */
+    compartir() {
+      return globalThis.claude ? '<div class="btn-row quality"><span class="hint">Compartir</span><claude-share></claude-share></div>' : '';
+    },
   };
 
   TD.nube = nube;

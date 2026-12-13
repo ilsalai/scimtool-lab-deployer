@@ -428,7 +428,7 @@
           <span class="hint" style="margin-left:14px">Sacudida en los golpes</span><button class="btn small ${TD.anim.settings.shake ? 'primary' : 'ghost'}" data-action="shake">${TD.anim.settings.shake ? 'Activada' : 'Apagada'}</button></div>
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
         <p class="hint">${cap(this.campaign.faction.livesPlural)} ${this.campaign.faction.lostVerb}s no vuelven al reiniciar: son del personaje, no del nivel.</p>
-        ${globalThis.claude ? '<div class="btn-row quality"><span class="hint">Compartir</span><claude-share></claude-share></div>' : ''}
+        ${TD.nube && TD.nube.compartir ? TD.nube.compartir() : ''}
         ${this.touch ? '<p class="hint">¿No oyes nada? Revisa el volumen y el interruptor de silencio del teléfono.</p>' : '<p class="hint">Atajos: 1-6 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>'}`);
     }
 
