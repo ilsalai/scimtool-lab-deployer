@@ -67,7 +67,14 @@ for (const sz of sizesArg.split(',')) {
   await page.screenshot({ path: path.join(out, `${sz}-unidad.png`) });
   const m = await page.evaluate(() => {
     const vis = [...document.querySelectorAll('#hud button, #sidebar button')].filter((b) => b.offsetParent && getComputedStyle(b).visibility !== 'hidden');
-    const small = vis.map((b) => { const r = b.getBoundingClientRect(); return { t: (b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 20), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => x.h < 40 || x.w < 32);
+    // La zona de toque puede ser mayor que el dibujo: un ::before absoluto la agranda (botones flotantes del HUD).
+    const zona = (b) => {
+      const r = b.getBoundingClientRect(), s = getComputedStyle(b, '::before');
+      let top = r.top, bottom = r.bottom, left = r.left, right = r.right;
+      if (s.content !== 'none' && s.position === 'absolute') { top += parseFloat(s.top) || 0; bottom -= parseFloat(s.bottom) || 0; left += parseFloat(s.left) || 0; right -= parseFloat(s.right) || 0; }
+      return { w: Math.round(Math.min(innerWidth, right) - Math.max(0, left)), h: Math.round(Math.min(innerHeight, bottom) - Math.max(0, top)) };
+    };
+    const small = vis.map((b) => ({ t: (b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 20), ...zona(b) })).filter((x) => x.h < 40 || x.w < 32);
     const doc = document.documentElement;
     return { scroll: doc.scrollWidth > innerWidth || (doc.scrollHeight > innerHeight && getComputedStyle(document.getElementById('stage')).flexDirection !== 'column'), small };
   });

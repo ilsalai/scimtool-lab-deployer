@@ -96,9 +96,16 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 }
 #game { display: block; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55); cursor: crosshair; touch-action: none; max-width: 100%; }
 #sidebar {
-  width: 300px; flex: none; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px;
+  width: 300px; flex: none; overflow: hidden; padding: 10px; display: flex; flex-direction: column; gap: 10px;
   background: #182219; border-left: 1px solid var(--line);
 }
+/* La barra no se desplaza entera: el botón de la oleada queda fijo abajo y la unidad elegida siempre a la vista.
+   Si falta alto, la que cede y se desplaza por dentro es la tienda. */
+#shop { flex: 0 100 auto; min-height: 0; overflow-y: auto; }
+#tower-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#wave-panel { flex: none; margin-top: auto; }
+/* Salvo en pantallas muy altas, la tienda no cabe entera junto a la unidad elegida: le deja el lugar, como en teléfono. */
+@media (max-height: 1100px) { body.has-sel #shop { display: none; } }
 .panel { background: var(--panel); border-radius: var(--radius); padding: 12px; border: 1px solid var(--line); }
 .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 
@@ -252,8 +259,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   /* La unidad elegida va justo debajo del tablero y ocupa el lugar de la tienda: si no, su panel cae fuera de la pantalla. */
   body.has-sel #shop { display: none; }
   body.has-sel #tower-panel { order: -2; }
-  .hud-center .level-name { display: none; }
-  .hud-left .chip-name { display: none; }
+  .hud-center .level-name, .hud-left .chip-name, #btn-menu .lbl { display: none; }
   #hud { gap: 6px 10px; padding: 6px 8px; flex-wrap: wrap; }
   .hud-right { margin-left: auto; }
   #sidebar { padding: 8px; gap: 8px; }
@@ -269,11 +275,27 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .screen { padding: 18px; }
 }
 
+/* Columna ancha (tableta en vertical): la oleada y la unidad elegida se acomodan a lo ancho para caber bajo el tablero. */
+@media (max-aspect-ratio: 1/1) and (min-width: 600px) {
+  #wave-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 34%); column-gap: 14px; align-items: center; }
+  #wave-title, #wave-preview, #wave-text { grid-column: 1; }
+  #wave-title { margin-bottom: 6px; }
+  #wave-preview { margin-bottom: 4px; }
+  #countdown { grid-column: 2; grid-row: 1; margin: 0; align-self: end; }
+  #btn-wave { grid-column: 2; grid-row: 2 / 4; align-self: center; padding-left: 10px; padding-right: 10px; }
+  #tower-panel:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .tp-head { grid-column: 1; grid-row: 1; }
+  .tp-stats { grid-column: 1; grid-row: 2 / 4; margin-bottom: 0; }
+  .field.prio { grid-column: 2; grid-row: 1; margin-bottom: 0; }
+  .tp-actions { grid-column: 2; grid-row: 2; margin-top: 8px; }
+  #tp-record { grid-column: 2; grid-row: 3; }
+}
+
 /* Teléfono en horizontal: el tablero ocupa todo el alto. Encima de su margen decorativo flotan, a la
    izquierda, las vidas, la moneda y la oleada, y a la derecha, la velocidad y la pausa. La columna
    derecha es «la mano», al alcance del pulgar: la tienda (o la unidad elegida, que la reemplaza) y,
    fijo abajo, el botón de la oleada. */
-@media (orientation: landscape) and (max-height: 540px) {
+@media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 800px) {
   body { font-size: 13px; }
   #app { display: grid; grid-template-columns: minmax(0, 1fr) clamp(196px, 28vw, 252px); grid-template-rows: minmax(0, 1fr); }
   #stage { display: contents; }
@@ -300,13 +322,21 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .hud-center .level-name, .chip-name, #btn-menu, #btn-sound, .stat .lbl, #hud-lives, #speed, claude-share { display: none; }
   #btn-speed { display: inline-block; font-size: 14px; }
   .lives-n { display: flex; }
-  .hud-right > .btn { min-width: 40px; min-height: 36px; padding: 4px 10px; }
+  .hud-right > .btn { min-width: 40px; min-height: 34px; height: 34px; padding: 0 10px; }
   #toasts { top: 46px; gap: 4px; }
   .toast { font-size: 12.5px; padding: 6px 10px; }
 
   #sidebar { grid-column: 2; grid-row: 1; width: auto; padding: 6px; gap: 6px; min-height: 0; overflow: hidden; }
-  #shop, #tower-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  /* Fijo abajo, el botón de la oleada. Si la tienda no cabe, se desplaza ella; si no cabe la unidad elegida,
+     se desplazan sus datos: la prioridad, mejorar y vender quedan siempre a la vista. */
+  #shop { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  #tower-panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #tower-panel.hidden { display: none; }
+  #tower-panel > * { flex: none; }
+  #tower-panel > .tp-stats { flex: 0 1 auto; min-height: 38px; overflow-y: auto; }
   #wave-panel { flex: none; }
+  .tp-row.special span { display: none; } /* «Ignora la armadura» se explica solo y así cabe en una línea */
+  .tp-row.special { justify-content: flex-end; }
   .panel { padding: 6px; border-radius: 10px; }
   #shop h3, #shop .hint, .card .hotkey, #tp-record, .tp-type { display: none; }
   /* la tienda es una lista: retrato, nombre y oficio, precio */
@@ -339,7 +369,7 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   h2 { font-size: 21px; }
 }
 /* Teléfonos angostos: en la lista sobra el icono de la moneda (el número amarillo ya lo dice) y así cabe el nombre entero. */
-@media (orientation: landscape) and (max-height: 540px) and (max-width: 800px) {
+@media (orientation: landscape) and (max-width: 800px) {
   .card-cost svg { display: none; }
   .card-name { font-size: 12px; }
   .card-role { font-size: 10px; }
@@ -349,17 +379,30 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
 @media (orientation: landscape) and (max-height: 380px) {
   .card { min-height: 42px; }
   .card canvas { width: 38px; height: 36px; }
+  .tp-head { margin-bottom: 2px; }
+  .tp-stats { margin-bottom: 4px; }
+  .tp-row { padding: 1px 0; }
+  .field { margin-bottom: 4px; }
+  .field.prio { gap: 2px; }
+}
+/* Los más bajos de todos (iPhone SE de 2016, Android con la barra del navegador): sin retrato en el panel y la lista más junta. */
+@media (orientation: landscape) and (max-height: 340px) {
+  .cards { gap: 3px; }
+  .card { min-height: 40px; }
+  .tp-head canvas { display: none; }
+  .countdown { margin-bottom: 4px; }
 }
 
 /* Teléfono en vertical: se juega en horizontal. */
 @media (orientation: portrait) and (max-width: 540px) and (pointer: coarse) {
-  #rotate {
+  body:not(.no-rotate) #rotate {
     display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; text-align: center;
     background: var(--bg); color: var(--accent); font-weight: 800; font-size: 18px;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
   #rotate svg { animation: rotate-hint 2.4s ease-in-out infinite; }
-  #rotate p { color: var(--text); margin-top: 14px; }
+  #rotate p { color: var(--text); margin: 14px 0 18px; }
+  #rotate .btn { color: var(--muted); font-size: 14px; min-height: 44px; }
 }
 @keyframes rotate-hint { 0%, 30% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
 
@@ -371,10 +414,15 @@ canvas.avatar, #hud-avatar, #tp-avatar { image-rendering: crisp-edges; image-ren
   .field select { min-height: 40px; }
   .card { min-height: 52px; }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px), (pointer: coarse) and (orientation: landscape) and (max-width: 800px) {
   .card { min-height: 46px; }
-  .hud-right > .btn { min-height: 40px; min-width: 44px; }
+  /* Los botones flotantes se ven tan altos como las píldoras; la zona de toque es más grande que el dibujo (44 px de alto). */
+  .hud-right > .btn { min-height: 34px; min-width: 44px; position: relative; }
+  .hud-right > .btn::before { content: ""; position: absolute; inset: -5px -3px -7px; }
   .seg button { min-height: 40px; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 340px) {
+  .card { min-height: 40px; }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 380px) {
   .card { min-height: 42px; }

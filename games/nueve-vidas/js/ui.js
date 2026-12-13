@@ -27,6 +27,7 @@
       this._cans = null; this._lives = null; this._wave = null;
       this.canvas = $('#game');
       this.bind();
+      this.syncCover();
       this.setFactionClass(this.campaign.exists ? this.campaign.data.faction : 'gatos');
       const m = location.search.match(/[?&]nivel=([\w-]+)/);
       const direct = m && TD.levels.find((l) => l.id === m[1] || String(l.order) === m[1]);
@@ -87,7 +88,9 @@
       });
       cv.addEventListener('contextmenu', (e) => e.preventDefault());
       document.addEventListener('pointerdown', () => TD.audio.unlock(), { capture: true });
-      window.addEventListener('resize', () => this.fitCanvas());
+      window.addEventListener('resize', () => { this.fitCanvas(); this.syncCover(); });
+      // Quien no puede girar la pantalla (una tableta en ventana partida) juega en columna.
+      $('#btn-rotate-skip').addEventListener('click', () => { document.body.classList.add('no-rotate'); this.syncCover(); this.fitCanvas(); });
       // Pasar la ventana a una pantalla con otra densidad no dispara «resize»: se vigila aparte.
       const watchDpr = () => {
         try { matchMedia(`(resolution: ${globalThis.devicePixelRatio || 1}dppx)`).addEventListener('change', () => { this.fitCanvas(); watchDpr(); }, { once: true }); } catch (e) { /* navegador viejo */ }
@@ -95,11 +98,7 @@
       watchDpr();
       // Si el juego queda oculto (otra app, pantalla bloqueada, otra pestaña): pausa y silencio.
       // Al volver, el sonido regresa solo (la página ya tuvo su gesto): si no, reanudar con el teclado dejaba el juego mudo.
-      document.addEventListener('visibilitychange', () => { if (document.hidden) this.alOcultarse(); else TD.audio.unlock(); });
-      // Girar el teléfono a vertical tapa el juego con el aviso de girar: se pausa, igual que si se ocultara.
-      try {
-        matchMedia('(orientation: portrait) and (max-width: 540px) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) this.alOcultarse(); else TD.audio.unlock(); });
-      } catch (e) { /* navegador viejo */ }
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.alOcultarse(); else if (TD.audio.ctx && !this.covered) TD.audio.unlock(); });
       document.addEventListener('keydown', (e) => this.onKey(e));
       // Otra pestaña guardó la campaña: se relee para no pisar sus cambios con una copia vieja.
       window.addEventListener('storage', (e) => {
@@ -165,6 +164,22 @@
     alOcultarse() {
       if (this.game && !this.game.finished && !this.screen) this.showPause();
       TD.audio.suspend();
+    }
+    /** ¿El aviso de girar el teléfono tapa el juego? Lo decide el CSS; aquí solo se lee. */
+    get covered() { return getComputedStyle($('#rotate')).display !== 'none'; }
+    /** Al aparecer el aviso de girar: pausa y silencio, como si se ocultara. Al irse, vuelve el sonido. */
+    syncCover() {
+      const cov = this.covered, was = !!this._covered;
+      this._covered = cov;
+      if (cov && !was) this.alOcultarse();
+      else if (!cov && was && TD.audio.ctx && !document.hidden) TD.audio.unlock();
+      this.syncInert();
+    }
+    /** Lo que queda detrás de un menú o del aviso de girar no recibe foco ni toques. */
+    syncInert() {
+      const cov = !!this._covered;
+      $('#hud').inert = $('#stage').inert = cov || !!this.screen;
+      $('#overlay').inert = cov;
     }
 
     /** Botón Atrás de Android (lo avisa la app; ver js/nativo.js y js/main.js). Devuelve true si la
@@ -249,7 +264,7 @@
       ov.innerHTML = `<section class="screen screen-${name}">${html}</section>`;
       ov.scrollTop = 0;
       // Con una pantalla abierta, el HUD y el tablero no reciben foco ni clics.
-      $('#hud').inert = true; $('#stage').inert = true;
+      this.syncInert();
       this.paintAll(ov);
       // El foco va a la acción principal; nunca a un botón destructivo.
       const first = ov.querySelector('.btn.primary:not(:disabled)') || ov.querySelector('button:not(.danger):not(:disabled)');
@@ -262,7 +277,7 @@
       const ov = $('#overlay');
       ov.classList.add('hidden');
       ov.innerHTML = '';
-      $('#hud').inert = false; $('#stage').inert = false;
+      this.syncInert();
       this.syncMusic();
     }
 
@@ -552,7 +567,7 @@
       // En columna (ventanas altas) el alto del contenedor lo da el propio canvas: solo manda el ancho.
       // Aun así se le pone tope, para que debajo quepan el botón de la oleada y la tienda sin desplazar.
       const column = getComputedStyle($('#stage')).flexDirection === 'column';
-      const room = globalThis.innerHeight - $('#hud').offsetHeight - 240;
+      const room = globalThis.innerHeight - $('#hud').offsetHeight - (globalThis.innerWidth >= 600 ? 330 : 240); // lo que piden debajo la unidad elegida y la oleada
       this.renderer.fit(Math.max(200, w), column ? Math.max(240, room) : h > 160 ? h : 1e9);
       this.redraw = true; // cambiar de tamaño vacía el lienzo: hay que pintarlo aunque haya un menú abierto
     }
@@ -584,7 +599,7 @@
     cancelPlacing() { this.setPlacing(null); }
     select(t) { this.selected = t || null; this.refreshTowerPanel(); }
     /** ¿Diseño de teléfono (columna angosta a la derecha)? Las etiquetas largas se acortan. */
-    get compact() { try { return matchMedia('(orientation: landscape) and (max-height: 540px)').matches; } catch (e) { return false; } }
+    get compact() { try { return matchMedia('(orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 800px)').matches; } catch (e) { return false; } }
     /** ¿Se juega con el dedo? (para los textos de ayuda y el tamaño de los controles) */
     get touch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 
@@ -658,9 +673,9 @@
       ];
       if (st.splash) rows.push(['Área <small>casillas</small>', f1(st.splash), nx && f1(nx.splash)]);
       if (st.slow) rows.push(['Frena', `${Math.round(st.slow * 100)} % · ${f1(st.slowDuration)} s`, nx && `${Math.round(nx.slow * 100)} % · ${f1(nx.slowDuration)} s`]);
-      if (t.def.pierce) rows.push(['Especial', 'Ignora la armadura']);
-      if (t.def.detectsHidden) rows.push(['Especial', 'Detecta ocultos']);
-      $('#tp-stats').innerHTML = rows.map(([k, v, n]) => `<div class="tp-row"><span>${k}</span><b>${v}${n != null && String(n) !== String(v) ? ` <i class="next">→ ${n}</i>` : ''}</b></div>`).join('');
+      if (t.def.pierce) rows.push(['Especial', 'Ignora la armadura', null, 'special']);
+      if (t.def.detectsHidden) rows.push(['Especial', 'Detecta ocultos', null, 'special']);
+      $('#tp-stats').innerHTML = rows.map(([k, v, n, cls]) => `<div class="tp-row${cls ? ' ' + cls : ''}"><span>${k}</span><b>${v}${n != null && String(n) !== String(v) ? ` <i class="next">→ ${n}</i>` : ''}</b></div>`).join('');
       for (const b of $('#tp-targeting').children) {
         const on = b.dataset.v === t.targeting;
         b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
