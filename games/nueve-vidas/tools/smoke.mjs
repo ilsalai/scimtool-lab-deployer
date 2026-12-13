@@ -156,6 +156,11 @@ const drawn = await page.evaluate(() => {
     }
     TD.art.paintWalker(cv, e.look, e.echoTemplate ? 'eco' : e.id);
   }
+  // El eco conserva el aspecto del personaje que fue: el de un gato negro sale más oscuro que el de
+  // uno blanco, y ninguno tan claro que el resplandor del tablero lo deje en una mancha blanca.
+  const eco = Object.values(TD.enemies).find((e) => e.echoTemplate && e.faction === 'gatos');
+  const light = (look) => { let s = 0, k = 0; for (const c of TD.walkers.build(eco, 0, look).d) if (c) { s += (c & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + ((c >> 16) & 255) * 0.11; k++; } return Math.round(s / k); };
+  if (eco && (light('white') - light('black') < 40 || light('white') > 205)) throw new Error(`los ecos pierden su aspecto: negro ${light('black')}, blanco ${light('white')}`);
   return n;
 });
 console.log('sprites de enemigos con equipo:', drawn);

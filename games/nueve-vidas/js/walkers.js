@@ -219,9 +219,9 @@
       p.ellipse(x1 - 1.2 * k, y1 - 1.6 * k, 2.3 * k, 2.9 * k, m, { sep: true, hi: 0.1 });
       p.set(R(x1 - 2 * k), R(y1 - 2.6 * k), WHITE); p.set(R(x1 - 2 * k), R(y1 - 1.6 * k), m.l2);
     } },
-    /** Alfiler de cabeza roja cruzado al costado: el puñal de la sombra. */
+    /** Alfiler de cabeza roja prendido en la capa (sobre el vientre blanco no se vería): el puñal de la sombra. */
     alfiler: { front(p, G) {
-      const { bl, by, bh } = G, x0 = R(-bl * 0.55), y0 = R(by + bh * 0.25), x1 = R(bl * 0.3), y1 = R(by - bh * 0.05);
+      const { bl, by, bh } = G, x0 = R(-bl * 0.55), y0 = R(by - bh * 0.1), x1 = R(bl * 0.3), y1 = R(by - bh * 0.4);
       p.line(x0, y0, x1, y1, M.steel.l2);
       p.rect(x0 - 2, y0 - 1, 2, 2, M.ruby.m); p.set(x0 - 2, y0 - 1, M.ruby.l2);
     } },
@@ -327,11 +327,12 @@
         return;
       }
       const sq = bob > 0 ? 0.5 : 0, rx = 5.8 * k + sq, ry = 5 * k - sq, cy = top - ry * 0.45, yTop = cy - ry;
-      if (s.a.sack === 'latas') { // dos latas asoman por la boca
-        for (const [dx, dy, c] of [[-3.2, 1, M.red], [0.6, 0, M.yellow]]) {
-          const x = R(cx + dx * k), y = R(yTop - 2.4 * k + dy);
-          p.rect(x, y, 4, 5, c.m); p.rect(x, y, 4, 1, M.steel.l2); p.rect(x, y + 2, 4, 1, M.white.m); p.set(x + 3, y + 3, c.d1); p.set(x + 3, y + 1, c.d1);
-        }
+      if (s.a.sack === 'latas') { // dos latas asoman enteras por la boca: tapa de hojalata y el color de la etiqueta
+        G._cans = [[-3.2, 1, M.red], [0.6, 0, M.yellow]].map(([dx, dy, c]) => {
+          const x = R(cx + dx * k), y = R(yTop) - 5 + dy;
+          p.rect(x, y, 4, 5, c.m); p.rect(x, y, 4, 1, M.steel.l2); p.rect(x + 3, y + 1, 1, 4, c.d1); p.set(x, y + 1, c.l1);
+          return [x, y];
+        });
       }
       p.ellipse(cx, cy, rx + 1, ry + 1, tone(m.m, -0.62), { over: true });                   // separa el saco del lomo
       for (let y = Math.floor(yTop); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
@@ -346,6 +347,7 @@
     after(p, G, s) {
       if (!s.loaded) return;
       const { k, bl, by, bh, fr } = G, cx = R(-bl * 0.26), cy = by - bh - 5 * k * 0.45;
+      if (G._cans) { const [x, y] = G._cans[fr < 2 ? 1 : 0]; glint(p, x + (fr < 2 ? 3 : 0), y); return; } // brilla la esquina de una tapa: la etiqueta queda a la vista
       const [dx, dy] = fr < 2 ? [3, -5.8] : [-3.4, -6.8];
       glint(p, R(cx + dx * k), R(cy + dy * k));
     },
@@ -402,24 +404,26 @@
     },
   };
 
-  /* Eco: palidece todo el sprite, lo deja a medio borrar por abajo y le pone aro y llamita. */
+  /* Eco: lleva todo el sprite a un azul de luna, lo deja a medio borrar por abajo y le pone aro y llamita. */
   PIECES.ghost = {
     after(p, G) {
-      const pale = hex('#cfe4ff'), d = p.d, w = p.w, h = p.h, feet = p.oy;
+      const deep = hex('#4466b0'), pale = hex('#d6e8ff'), d = p.d, w = p.w, h = p.h, feet = p.oy;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const c = d[y * w + x];
         if (!c) continue;
         const [r, g, b, a] = unpack(c), lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-        // conserva el dibujo (rayas, manchas) pero lo lleva a un azul lechoso
-        const m = unpack(mix(pack(r, g, b), pale, 0.55 + 0.2 * (1 - lum)));
+        // Palidece sin aplanar: lo oscuro sigue oscuro y lo claro, claro, así que se conservan las
+        // rayas, las manchas y el color del pelo (el eco de un gato negro no es el de uno blanco).
+        // No llega al blanco: el tablero le suma un resplandor (js/render.js) y lo quemaría.
+        const m = unpack(mix(pack(r, g, b), mix(deep, pale, lum), 0.72));
         const up = feet - y, fade = up <= 1 ? 0.32 : up <= 3 ? ((x + y) % 2 ? 0.42 : 0.62) : up <= 6 ? 0.78 : 0.9;
-        d[y * w + x] = pack(Math.min(255, m[0] + 18), Math.min(255, m[1] + 18), Math.min(255, m[2] + 22), Math.round(a * fade));
+        d[y * w + x] = pack(m[0], m[1], m[2], Math.round(a * fade));
       }
       // ojo en blanco
       const [ex, ey] = G.eye; p.set(ex, ey, WHITE); p.set(ex + 1, ey, WHITE); p.set(ex, ey + 1, pack(200, 230, 255)); p.set(ex + 1, ey + 1, pack(200, 230, 255));
-      // aro: flota sobre la cabeza sin seguir el paso
+      // aro: flota sobre la cabeza sin seguir el paso; oro de dos tonos para que se lea también sobre suelo claro
       const hy0 = Math.min(G.ear[1], G.hy - G.hry) - G.bob, cx = R(G.hx - 0.6 * G.k), cy = R(hy0 - 3.4) + (G.fr === 1 || G.fr === 2 ? 1 : 0);
-      const halo = pack(255, 244, 170, 245), haloD = pack(255, 214, 110, 230);
+      const halo = pack(255, 240, 150), haloD = pack(238, 170, 52);
       for (let x = -3; x <= 2; x++) { p.set(cx + x, cy - 1, halo); p.set(cx + x, cy + 1, haloD); }
       p.set(cx - 4, cy, halo); p.set(cx + 3, cy, haloD);
       // llamita fría que lo sigue
@@ -472,7 +476,7 @@
       dome(p, cx, yb, 4.4, 3.6, m);
       p.line(cx - 5, yb + 1, cx + 6, yb + 1, m.d1);
       p.rect(cx + 3, yb - 3, 2, 2, LAMP); p.set(cx + 2, yb - 3, M.iron.m);
-      for (const [dx, dy, a] of [[5, -3, 200], [6, -3, 130], [6, -4, 90], [6, -2, 90]]) p.set(cx + dx, yb + dy + 0, pack(255, 244, 160, a));
+      for (const [dx, dy, a] of [[5, -3, 200], [6, -3, 130], [6, -4, 90], [6, -2, 90]]) p.set(cx + dx, yb + dy, pack(255, 244, 160, a));
       return p;
     });
   }
