@@ -28,15 +28,16 @@ Documentos: la historia completa está en [TRAMA.md](TRAMA.md) y el diseño del 
 
 ## Cómo se juega
 
-1. Elige una unidad en la tienda (o pulsa `1`-`5`) y toca una casilla libre junto al camino.
+1. Elige una unidad en la tienda (o pulsa `1`-`6`) y toca una casilla libre junto al camino.
 2. Pulsa **Iniciar oleada**. Entre oleadas hay una cuenta regresiva; enviar la siguiente antes de tiempo da un bono.
 3. Selecciona una unidad en el mapa para **mejorarla** (dos veces), **venderla** (70 %) o cambiar a quién apunta.
 4. Cada bando tiene cinco unidades con los mismos roles: tirador, cuerpo a cuerpo (detecta ocultos, rompe armaduras), control (frena en área), daño en área y francotirador (ignora armadura).
 5. Desde el capítulo 4 hay **ladrones**: no gastan oportunidades; roban 30 latas o semillas y vuelven por donde entraron. Si caen antes de salir, lo robado vuelve.
+6. Desde el capítulo 5 hace **frío**: lejos del fuego, tus unidades tardan hasta un segundo más entre ataque y ataque. Dan calor las hogueras del mapa y la sexta unidad (la Fogonera o la Atizadora), que no ataca. Al colocar, las casillas al calor se ven naranjas y las frías, azules. Sobre el agua helada se construye, pero no prende fuego. Lemmings y monteses traen nieve y apagan ocho segundos el primer fuego cuyo calor pisan; al rojo vivo (nivel 3), ya no.
 
 | Tecla | Acción |
 |---|---|
-| `1`-`5` | elegir unidad |
+| `1`-`6` | elegir unidad |
 | clic | colocar / seleccionar |
 | clic derecho, `Esc` | cancelar / quitar selección |
 | `Espacio` | enviar la siguiente oleada |
@@ -66,11 +67,11 @@ games/nueve-vidas/
 │   ├── data/
 │   │   ├── factions.js     los dos bandos, nombres, aspectos y textos de la historia
 │   │   ├── enemies.js      bestiario (roedores y gatos, ladrones, ecos, jefes)
-│   │   └── towers.js       unidades defensoras de cada bando
+│   │   └── towers.js       unidades defensoras de cada bando (cinco de ataque y una de calor)
 │   ├── levels/             un archivo por nivel (+ _plantilla.js comentada)
 │   ├── map.js              parsea el mapa ASCII y calcula los caminos (BFS desde cada S hasta la E)
 │   ├── entities.js         Enemy, Tower, Projectile
-│   ├── game.js             reglas: oleadas, economía, vidas, robos, ecos (sin DOM)
+│   ├── game.js             reglas: oleadas, economía, vidas, robos, ecos, frío y calor (sin DOM)
 │   ├── campaign.js         personaje, Rueda, vidas pasadas, progreso y Crónica (localStorage)
 │   ├── pixel.js            motor de pixel art: rampas de color, formas sombreadas, contorno, ruido
 │   ├── sprites.js          especies (sentadas y caminando), asientos, proyectiles y escenario
@@ -119,11 +120,12 @@ El mapa es un dibujo: un string por fila, todas del mismo largo.
 | `#` | camino |
 | `S` | entrada de los enemigos (puede haber varias) |
 | `E` | tu base: la Despensa o el Granero (solo una) |
-| `~` | agua (bloqueado) |
+| `~` | agua (bloqueado); en un nivel con frío y hielo, se construye encima, pero no prende fuego |
 | `T` | bloque del tema: árbol, tubería, chimenea, cajas, sacos (bloqueado) |
 | `R` | escombros (bloqueado) |
 | `C` | auto oxidado (bloqueado) |
 | `L` | farol o antena; de noche da luz (bloqueado) |
+| `H` | hoguera: bloqueada; da luz, y calor en los niveles con frío |
 
 El camino se calcula solo: desde cada `S` hasta la `E` siguiendo las casillas `#`. Las `S` se
 numeran en orden de lectura (de arriba abajo, de izquierda a derecha) y ese es el índice de camino
@@ -155,11 +157,36 @@ Temas disponibles (cualquier nivel puede usar cualquiera):
 | `tejado` | tejas y canaletas, anochecer |
 | `patio` | hormigón y asfalto, noche con lluvia |
 | `silo` | grano y tablones, interior de luz cálida |
-| `invierno` | nieve, sendero pisado y agua congelada; el escenario amanece nevado |
+| `nevada` | noche nevada con el río hecho hielo; los faroles están muertos y solo alumbra el fuego |
+| `helada` | rastrojo con escarcha y acequia helada, madrugada rosada |
+| `invierno` | nieve, sendero pisado y agua congelada, de día; el escenario amanece nevado |
 
-`invierno` espera al capítulo 5: ya funciona, pero ningún nivel lo usa todavía. Lo mismo pasa con
-`watchers`, un campo opcional del nivel que sienta perros a mirar desde el borde de arriba a partir
-de una oleada (no atacan). La plantilla explica ese y los demás campos opcionales.
+`invierno` espera al capítulo 6: ya funciona, pero ningún nivel lo usa todavía.
+
+### El frío
+
+Un nivel tiene frío si lleva el campo `cold`:
+
+```js
+cold: { delay: 0.5, fireRadius: 1.5, ice: true },
+```
+
+- `delay`: segundos que se le suman a cada ataque de una unidad que está lejos del fuego. Una
+  oleada puede cambiarlo con su propio `cold` (`{ cold: 1, text: '...', groups: [...] }`); con
+  `cold: 0` deshiela.
+- `fireRadius`: hasta cuántas casillas abriga cada hoguera `H` del mapa (1,5 son las ocho de
+  alrededor).
+- `ice`: el agua `~` está helada y se puede construir encima, salvo las unidades de calor.
+
+También abrigan las unidades de calor (`attack: 'heat'`), dentro de su alcance. Los enemigos con
+`douses` apagan durante un rato el primer fuego cuyo calor pisan. Sin `cold`, nada de esto existe
+y el nivel se juega como siempre.
+
+Otros campos opcionales que usan los niveles de invierno: `watchers` sienta perros a mirar desde
+el borde de arriba a partir de una oleada (no atacan), `landmark: { kind: 'molino', x: 0.46 }`
+pone el Molino en ese borde, con una rueda que gira más despacio cuanto más frío hace, y `deaths`
+agrega relatos de vida perdida propios del nivel, que se cuentan antes que los del bando. La
+plantilla los explica todos.
 
 Para probar un nivel directamente: `index.html?nivel=mi-nivel`. Con `index.html?dev` se
 desbloquean todos los niveles y aparece un botón para cambiar de bando.
@@ -167,11 +194,12 @@ desbloquean todos los niveles y aparece un botón para cambiar de bando.
 ## Agregar unidades, enemigos, arte o historia
 
 - **Enemigos**: `js/data/enemies.js`. Campos documentados en el encabezado. `hide` lo oculta por
-  ratos; `summon` invoca refuerzos; `steals` lo vuelve ladrón; `boss` y `lastWords` hacen un jefe.
+  ratos; `summon` invoca refuerzos; `steals` lo vuelve ladrón; `douses` le pone nieve en el lomo
+  para apagar un fuego; `boss` y `lastWords` hacen un jefe.
   `art` dice cómo va vestido (casco, pica, bufanda, saco...): las piezas se dibujan en
   `js/walkers.js` y se revisan en la sección «Enemigos con su equipo» de `tools/sprites.html`.
-- **Unidades**: `js/data/towers.js`. Cuatro tipos de ataque (`projectile`, `lob`, `melee`, `pulse`),
-  tres niveles de mejora y un `role`. La receta `art` dice cómo se ve en el tablero: la postura
+- **Unidades**: `js/data/towers.js`. Cuatro tipos de ataque (`projectile`, `lob`, `melee`, `pulse`)
+  y uno que no ataca (`heat`: da calor en su alcance), tres niveles de mejora y un `role`. La receta `art` dice cómo se ve en el tablero: la postura
   (`pose`), el equipo (`gear`: honda, garras, megáfono, catapulta, cerbatana…) y los adornos que
   aparecen con las mejoras (bufanda, casco, gafas, capa). La dibuja `js/poses.js`; abre
   `tools/unidades.html` para ver cada unidad en sus tres niveles y en sus cuadros de ataque.
@@ -190,15 +218,16 @@ desbloquean todos los niveles y aparece un botón para cambiar de bando.
 
 El registro (`js/registry.js`) revisa todo esto al cargar y explica en pantalla lo que rompería la
 partida: un enemigo sin vida, un `hide` sin tiempos, un `slow` escrito como porcentaje, una
-`difficulty` fuera de rango.
+`difficulty` fuera de rango, un `cold.delay` negativo, una unidad de calor sin alcance.
 
 ## Herramientas
 
 ```bash
-node tools/pruebas.js             # pruebas del motor: frenos, registro, ecos, guardados, personaje
+node tools/pruebas.js             # pruebas del motor: frenos, registro, ecos, guardados, personaje, frío
 node tools/simulate.js            # juega todos los niveles con un bot y resume victorias, vidas y robos
 node tools/simulate.js 4 --seeds 5
 node tools/simulate.js --list     # solo valida los niveles
+node tools/simulate.js 5 --seeds 10 --vidas   # además, la marca de cada semilla (✓7, ✗o5)
 node tools/smoke.mjs ./capturas   # recorre el juego en Chromium y guarda capturas
 node tools/galeria.mjs ./capturas                    # la hoja de sprites y todos los niveles
 node tools/galeria.mjs ./capturas patio-de-carga:7   # un nivel, en la oleada 7
@@ -215,7 +244,9 @@ node tools/capturas-tienda.mjs ../nueve-vidas-app/capturas   # capturas en los t
 - **Pruebas**: una línea por comprobación y código de salida 0 si pasan todas. Cada una vigila un
   defecto que ya ocurrió; si arreglas otro en el motor, deja ahí su prueba.
 - **Simulador**: la forma rápida de ver si un nivel nuevo es imposible o trivial antes de jugarlo.
-  La estrategia `perezosa` (tres unidades) debería perder y la `equilibrada` debería ganar.
+  La estrategia `perezosa` (tres unidades) debería perder y la `equilibrada` debería ganar. En los
+  niveles con frío el bot compra fuegos y sienta a los suyos al calor, y hay una fila más, la
+  equilibrada sin apoyo, que debería perder: si gana, el frío no pesa.
 - **Prueba de humo**: coloca unidades con clics de verdad, hace girar la Rueda y gana un nivel.
   Falla si la página da un error de consola, si una unidad no queda donde se pidió o si no llega
   a la victoria.

@@ -80,10 +80,15 @@ Sin reyes nadie gana. Lo que queda es hambre.
   (roedores, interior de luz cálida). El enemigo ya no manda guerreros: manda ladrones. No gastan
   vidas; roban comida y vuelven por donde vinieron. El cierre de cada nivel muestra las latas y los
   sacos del fondo, con la cara grande de lengua afuera. Alguien más va a venir por lo suyo.
-- **Capítulo 5 · El Invierno Largo.** El río se congela y la Rueda del Molino se frena por primera
-  vez. Pánico en los dos bandos: si se detiene, la muerte es de verdad. Mecánica propuesta: el
-  frío. Las unidades se entumecen (atacan más lento) lejos de una hoguera, que es una unidad nueva
-  que no ataca pero da calor en un área. Primeros perros en el borde del mapa: no atacan, miran.
+- **Capítulo 5 · El Invierno Largo [hecho].** *El Río Helado* (gatos, noche nevada) y *La Acequia
+  Helada* (roedores, madrugada de escarcha). El río se congela y la Rueda del Molino se frena por
+  primera vez: se la ve al fondo, girando cada vez más despacio. Pánico en los dos bandos: si se
+  detiene, la muerte es de verdad. La mecánica es el frío: lejos del fuego las unidades se
+  entumecen y tardan hasta un segundo más entre ataque y ataque. Dan calor las hogueras del mapa
+  y una unidad nueva que no ataca, la Fogonera o la Atizadora. El hielo abre un camino que antes
+  no existía, y lemmings y monteses traen nieve para apagar los fuegos. Primeros perros en el
+  borde del mapa: tres, con collar. No atacan ni miran la batalla: miran las latas y los sacos.
+  Los dos cierres terminan en lo mismo: mañana se marcha al Molino, y el otro bando también.
 - **Capítulo 6 · La marcha al Molino.** Los dos bandos marchan al mismo lugar para "salvar" la
   Rueda. Los dos niveles ocurren en el mismo mapa, visto desde lados opuestos, con el Molino al
   fondo. Mecánica propuesta: el nivel tiene dos bases y una sola barra de oportunidades.
@@ -116,9 +121,23 @@ La historia no interrumpe: se filtra por mecánicas que el jugador ya está usan
   (campo `outro` del nivel).
 - **La luz [hecho].** Cada capítulo tiene su hora: el jardín de mañana, la autopista al atardecer,
   la Despensa en penumbra con rayos, las alcantarillas a oscuras con faroles, el tejado al
-  anochecer, el patio de noche bajo la lluvia. El Acto II es más oscuro que el I a propósito.
+  anochecer, el patio de noche bajo la lluvia, el río en una noche nevada donde solo alumbran los
+  fuegos. El Acto II es más oscuro que el I a propósito.
 - **Guerra ganada [hecho].** Al ganar todos los niveles de un bando se puede seguir o dejar que la
   Rueda gire por voluntad propia. El texto ya anuncia el olor de los Fieles.
+- **La Rueda que se frena [hecho].** En el capítulo 5 el Molino está al fondo del mapa. Su rueda
+  gira más despacio cuanto más frío hace y se traba un momento cada vez que se pierde una
+  oportunidad. La primera que se pierde en el invierno deja una línea en la Crónica: la Rueda
+  gira cada noche más despacio y, aun así, volviste (o hubo milagro), y en tu bando nadie sabe
+  qué pensar. Es la primera grieta en la doctrina de los monarcas, sin decir todavía que la
+  Rueda no depende de la guerra.
+- **Los Fieles que miran [hecho].** No hablan y nadie los nombra. Aparecen de a uno, en las
+  oleadas 4, 7 y 10 del capítulo 5, sentados en la loma con nieve encima, y siguen ahí cuando el
+  nivel termina. La Crónica lo anota una vez: no miraban la batalla; tenían la lengua afuera,
+  como la cara de las latas del fondo.
+- **Relatos del lugar [hecho].** Un nivel puede traer sus propios relatos de vida perdida (campo
+  `deaths`), que se cuentan antes que los del bando. Los del invierno hablan del brasero, del
+  hielo y de los perros.
 
 ## Personajes
 
@@ -133,6 +152,11 @@ La historia no interrumpe: se filtra por mecánicas que el jugador ya está usan
   una perra vieja que duerme frente a la puerta más grande y que no odia a nadie.
 - **Las Listadas y los Rateros [hecho].** Ladrones de cada bando. "Ratero" es el insulto que la
   Colonia le puso a los gatos que roban como ratas.
+- **La Fogonera y la Atizadora [hecho].** Las que cuidan el fuego. Una persa de pelo largo con un
+  tacho de lata agujereado y una chinchilla con una fogata de ramas. No pelean: junto a ellas
+  nadie tirita.
+- **Lemmings y monteses [hecho].** Los que bajan del frío. Vienen con gorro de lana y nieve en el
+  lomo, y de camino a la Despensa o al Granero se la sacuden sobre el primer fuego que encuentran.
 
 ## Tono
 

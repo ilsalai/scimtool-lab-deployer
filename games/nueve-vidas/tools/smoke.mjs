@@ -1,9 +1,11 @@
 /* Nueve Vidas · prueba de humo con Chromium sin cabeza.
  * Abre el juego y recorre menú → nivel → partida: coloca unidades con clics de
  * verdad, fuerza la Rueda, gana un nivel del otro bando con la partida
- * acelerada y guarda capturas en la carpeta indicada.
+ * acelerada, pasa por los dos niveles de invierno (frío, fuego, hielo y nieve)
+ * y guarda capturas en la carpeta indicada.
  * Termina con código 1 si la página da errores de consola, si una unidad no
- * queda en la casilla pedida o si no se llega a la pantalla de victoria.
+ * queda en la casilla pedida, si no se llega a la pantalla de victoria o si el
+ * frío no hace lo que dice.
  * Uso: node tools/smoke.mjs <carpeta-de-salida>
  * Variables: RAIZ (carpeta con el index.html a probar; por defecto el juego. Sirve para pasarle
  *            la prueba a la copia que se empaqueta en la app: RAIZ=../nueve-vidas-app/www). */
@@ -44,9 +46,10 @@ const tilePoint = async (c, r) => {
 };
 const clickTile = async (c, r) => { const p = await tilePoint(c, r); await page.mouse.click(p.x, p.y); };
 
-/** Coloca una unidad desde la interfaz (tienda → casilla) y comprueba que quedó justo ahí. */
-const build = async (id, c, r) => {
-  await page.click(`.card[data-id="${id}"]`);
+/** Coloca una unidad desde la interfaz (tienda → casilla) y comprueba que quedó justo ahí.
+ *  Con `held`, la unidad ya está en la mano: otro clic en su tarjeta la soltaría. */
+const build = async (id, c, r, held = false) => {
+  if (!held) await page.click(`.card[data-id="${id}"]`);
   await clickTile(c, r);
   const st = await page.evaluate(([c, r]) => {
     const g = TD.ui.game, t = g.towerAt(c, r);
@@ -139,19 +142,90 @@ try {
   await page.click('[data-action="chronicle"]');
   await page.waitForSelector('.screen-chronicle');
   await shot('11-chronicle.png');
+
+  // El invierno (capítulo 5). En cada nivel con frío: el fuego no prende sobre el hielo, quien se sienta
+  // junto al fuego no tirita y quien se sienta lejos sí, y la nieve apaga un fuego expuesto y lo dice.
+  // Capturas al colocar y en las oleadas 1, 5 y 10: el frío a medias, la nieve y los tres perros.
+  const winter = [
+    { id: '05-rio-helado', fire: 'fogonera', unit: 'vigia', heart: [13, 8], warm: [12, 8], far: [10, 2], ice: [10, 7] },
+    { id: '15-acequia-helada', fire: 'atizadora', unit: 'hondera', heart: [13, 7], warm: [12, 7], far: [12, 2], ice: [7, 6] },
+  ];
+  let n = 12;
+  const name = (w, what) => `${n++}-${w.id}-${what}.png`;
+  for (const w of winter) {
+    await page.goto('file://' + path.join(root, 'index.html') + '?dev&nivel=' + w.id);
+    await page.waitForSelector('.screen-intro');
+    await page.click('[data-action="play"]');
+    await page.waitForSelector('#overlay', { state: 'hidden' });
+
+    await page.click(`.card[data-id="${w.fire}"]`);
+    await clickTile(...w.ice);
+    const onIce = await page.evaluate(([c, r, id]) => { const g = TD.ui.game; return { built: !!g.towerAt(c, r), why: g.buildReason(TD.towers[id], c, r) }; }, [...w.ice, w.fire]);
+    if (onIce.built || !/hielo/.test(onIce.why || '')) throw new Error(`${w.id}: un fuego sobre el hielo tenía que rechazarse y pasó esto: ${JSON.stringify(onIce)}`);
+    await page.keyboard.press('Escape'); // suelta el fuego que seguía en la mano
+    await build(w.fire, ...w.heart);
+    await build(w.unit, ...w.warm);
+    await build(w.unit, ...w.ice);
+    // Con una unidad en la mano se ven las casillas al calor (naranjas) y las frías (azules).
+    await page.click(`.card[data-id="${w.unit}"]`);
+    const far = await tilePoint(...w.far);
+    await page.mouse.move(far.x, far.y);
+    await page.waitForTimeout(300);
+    await shot(name(w, 'colocar'));
+    await build(w.unit, ...w.far, true);
+
+    await page.click('#btn-wave');
+    await page.waitForTimeout(2500);
+    await clickTile(...w.far);
+    const cold = await page.evaluate(([warm, far, ice]) => {
+      const g = TD.ui.game, at = (p) => g.towerAt(p[0], p[1]);
+      return { delay: g.coldDelay, warm: at(warm).chill, far: at(far).chill, ice: at(ice).chill, chip: !document.getElementById('hud-cold').classList.contains('hidden'), panel: document.getElementById('tp-stats').textContent };
+    }, [w.warm, w.far, w.ice]);
+    if (!(cold.delay > 0) || cold.warm !== 1 || !(cold.far < 1) || !(cold.ice < 1) || !cold.chip || !/Tirita/.test(cold.panel)) {
+      throw new Error(`${w.id}: el frío no pesa como debe (al calor ×1, lejos y en el hielo menos, copo en la barra y «Tirita» en la ficha): ${JSON.stringify(cold)}`);
+    }
+    await shot(name(w, 'oleada1'));
+
+    // Oleada 5: la nieve. El fuego del bolsillo, agrandado, ya toca el camino: el primero que pasa lo apaga.
+    const doused = await page.evaluate(([c, r]) => {
+      const g = TD.ui.game, t = g.towerAt(c, r);
+      g.cans = 99999; g.upgrade(t);
+      g.waveIndex = 3; g.state = 'countdown'; g.startNextWave(false);
+      for (let i = 0; i < 60 * 30 && t.lit; i++) g.update(1 / 30);
+      return { lit: t.lit, doused: g.stats.doused, delay: g.coldDelay, toast: document.getElementById('toasts').textContent };
+    }, w.heart);
+    if (doused.lit || doused.doused < 1 || doused.delay !== 1 || !/apagó/.test(doused.toast)) throw new Error(`${w.id}: la nieve tenía que apagar el fuego expuesto y avisarlo: ${JSON.stringify(doused)}`);
+    await clickTile(...w.heart);
+    const off = await page.evaluate(() => document.getElementById('tp-stats').textContent);
+    if (!/Apagada/.test(off)) throw new Error(`${w.id}: la ficha de un fuego apagado tenía que decirlo y dice: «${off}»`);
+    await page.waitForTimeout(400);
+    await shot(name(w, 'oleada5'));
+
+    // Oleada 10: los tres perros en la loma, y la Crónica que lo anota.
+    const dogs = await page.evaluate(() => {
+      const g = TD.ui.game;
+      g.waveIndex = 8; g.state = 'countdown'; g.startNextWave(false);
+      for (let i = 0; i < 6 * 30; i++) g.update(1 / 30);
+      return { wave: g.currentWaveNumber, noted: TD.ui.campaign.data.chronicle.some((e) => e.kind === 'fieles') };
+    });
+    if (dogs.wave !== 10 || !dogs.noted) throw new Error(`${w.id}: en la oleada 10 los perros tenían que estar en la Crónica: ${JSON.stringify(dogs)}`);
+    await page.waitForTimeout(2200); // los perros aparecen de a poco
+    await shot(name(w, 'oleada10'));
+  }
 } catch (e) {
   failure = e;
   try { await shot('fallo.png'); } catch (e2) { /* la página ya no responde */ }
 }
 
 // Todos los enemigos se dibujan con su equipo en los cuatro cuadros: los ladrones también con
-// botín, los ecos con cada aspecto que pudo tener el personaje, y sus vistas previas.
+// botín, los de la nieve también con ella, los ecos con cada aspecto que pudo tener el personaje, y
+// sus vistas previas.
 const drawn = await page.evaluate(() => {
   let n = 0;
   const cv = document.createElement('canvas'); cv.width = 48; cv.height = 36;
   for (const e of Object.values(TD.enemies)) {
     const looks = e.echoTemplate ? TD.factions[e.faction].looks.map((l) => l.look) : [e.look];
-    for (const look of looks) for (const loaded of e.steals != null ? [false, true] : [false]) for (let f = 0; f < 4; f++) {
+    for (const look of looks) for (const loaded of e.steals != null || e.douses ? [false, true] : [false]) for (let f = 0; f < 4; f++) {
       const s = TD.walkers.sprite(e, f, look, loaded);
       if (!s || !s.cv || !s.bbox || s.bbox.w < 8) throw new Error(`enemigo sin sprite: ${e.id} (${look}, cuadro ${f})`);
       n++;

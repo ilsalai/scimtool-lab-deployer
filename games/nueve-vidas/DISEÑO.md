@@ -44,6 +44,7 @@ despertar del otro lado de la guerra.
 | Control | **Maullador** | **Silbadora** (marmota) | onda que frena en área, 70 |
 | Área | **Lanzasardinas** | **Bombardero** (hámster) | daño en área contra enjambres, 110 |
 | Francotirador | **Lince** | **Jerbo** | alcance enorme, ignora armadura, lento, 160 |
+| Apoyo | **Fogonera** (persa, con su brasero) | **Atizadora** (chinchilla, con su fogata) | no ataca: da calor a las que tiene cerca, 60. Solo en los niveles con frío |
 
 Cada unidad colocada recibe un nombre propio y lleva su cuenta de bajas. Prioridades de disparo:
 más adelantado, más atrasado, más fuerte, más cercano y **ladrones primero**.
@@ -61,6 +62,7 @@ toma el relevo cuando ese vence. Dos unidades de control valen por cobertura, no
 | Oculto | Topo (bajo tierra) | Sombra (entre sombras) | invisible por ratos; solo el cuerpo a cuerpo lo ve |
 | Tanque | Capibara | Peludo | 420 de vida, armadura 5, cuesta 2 oportunidades |
 | Ladrón | Listada | Ratero | 400 de vida, entra a 3 casillas/s, roba 30 y vuelve a 1,9; no gasta oportunidades |
+| Nieve | Lemming | Montés | 110 de vida, armadura 1, 1,3 casillas/s; trae nieve en el lomo y apaga ocho segundos el primer fuego cuyo calor pisa |
 | Eco | Eco de tu vida roedora | Eco de tu vida gatuna | 320 de vida base, escala con el nivel, cuesta 1 |
 | Jefe | Rey Rata Colagris | Reina Lince Ojos de Ámbar | 2200 de vida, invoca refuerzos, cuesta las nueve |
 
@@ -75,6 +77,43 @@ toma el relevo cuando ese vence. Dos unidades de control valen por cobertura, no
 - Decisiones nuevas: defender la entrada, que antes nadie cubría; qué unidades cambian de
   prioridad; gastar antes de una oleada de ladrones o guardar reserva.
 
+## El frío (capítulo 5)
+
+La regla, como la lee quien juega: **lejos del fuego, tus unidades tardan un segundo más entre
+ataque y ataque**.
+
+- El frío no resta daño ni alcance: suma tiempo. Una unidad que ataca 1,1 veces por segundo pasa
+  a atacar cada 1,9 s; a una que ya tardaba casi tres, el segundo le pesa mucho menos. Por eso las
+  rápidas van junto al fuego y el francotirador aguanta lejos.
+- Empieza en medio segundo y la oleada 3 lo sube a uno, cuando el agua termina de helarse. El
+  nivel lo declara con `cold` y cada oleada puede cambiarlo.
+- **Dan calor** las hogueras del mapa (`H`, las ocho casillas de alrededor) y la unidad de apoyo:
+  nivel 1, las ocho de alrededor; nivel 2 (+45), un 5×5 sin esquinas; nivel 3 (+50), el 5×5
+  entero y **al rojo vivo**.
+- **El hielo** se pisa y se construye: el agua helada abre un segundo camino y casillas nuevas en
+  medio del mapa, pero ahí no prende ningún fuego. Quien se sienta en el hielo necesita un fuego
+  en la orilla.
+- **La nieve**: lemmings y monteses se sacuden el lomo sobre el primer fuego de apoyo cuyo calor
+  pisan y lo apagan ocho segundos (las hogueras del mapa no se apagan). Cada uno apaga uno solo.
+  Un fuego al rojo vivo no se apaga y se queda con la nieve de todos los que pasan.
+- Decisiones nuevas: fuego seguro (su calor no toca el camino, abriga menos) o expuesto (abriga
+  más, se apaga); agrandar o no un fuego seguro, porque al crecer puede quedar expuesto; pagar un
+  rojo vivo como señuelo; a quién sentar en las pocas casillas al calor.
+
+Cómo se lee en pantalla:
+
+- Al colocar, las casillas al calor se ven naranjas y las frías, azules. Con un fuego en la mano
+  se ve lo que abrigaría, un aro naranja bajo las unidades que dejarían de tiritar y, si el nivel
+  trae nieve, una gota en las casillas donde se lo apagarían.
+- Una unidad con frío lleva escarcha, echa vaho y tiene un copo encima. Su ficha dice la cadencia
+  con frío y sin él.
+- Un fuego apagado humea, no alumbra y muestra el tiempo que le falta para volver.
+- El HUD lleva un copo con los segundos de frío de la oleada.
+- De noche, la única luz cálida es el fuego: lo que queda dentro del naranja está al calor.
+
+Sin `cold` en el nivel nada de esto existe: los ocho niveles anteriores se juegan exactamente
+igual que antes.
+
 ## Niveles
 
 Campaña de los gatos (*La guerra de las Despensas*):
@@ -83,6 +122,7 @@ Campaña de los gatos (*La guerra de las Despensas*):
 2. **La Autopista Rota** · tres carriles con vueltas, 49 casillas, 10 oleadas, atardecer. Topos y Lanzasardinas.
 3. **La Gran Despensa** · dos pasillos que se juntan, 12 oleadas, penumbra. Lince y el Rey Rata.
 4. **El Patio de Carga** · un zigzag con una franja central que cubre dos tramos, 39 casillas, 12 oleadas, noche con lluvia. Listadas.
+5. **El Río Helado** · dos entradas, por tierra (37 casillas) y por el río hecho hielo (32, desde la oleada 3), 12 oleadas, noche nevada. Frío, tres hogueras, Fogonera y lemmings. El Molino al fondo y tres perros que miran.
 
 Campaña de los roedores (*La guerra del Granero*):
 
@@ -90,6 +130,11 @@ Campaña de los roedores (*La guerra del Granero*):
 2. **Las Alcantarillas** · túneles y canales, 40 casillas, 10 oleadas, a oscuras. Sombras y Bombardero.
 3. **El Tejado del Templo** · dos aleros, 12 oleadas, anochecer. Jerbo y la Reina Lince.
 4. **El Silo** · espiral con el Granero en el centro, 36 casillas, 12 oleadas, interior cálido. Rateros.
+5. **La Acequia Helada** · dos entradas, por la acequia (32 casillas) y por el rastrojo (38), que cruzan el hielo dos veces, 12 oleadas, madrugada de escarcha. Frío, tres hogueras, Atizadora y monteses.
+
+Los dos niveles de invierno son espejo: 398 enemigos con la vida ×1,35, 330 iniciales, y un
+bolsillo de tres casillas de ancho entre los tramos finales del camino con un **corazón seguro**:
+ahí un fuego de nivel 1 no se apaga y abriga el bolsillo; agrandarlo lo expone.
 
 ## Dirección de arte: HD-2D
 
@@ -103,7 +148,8 @@ Campaña de los roedores (*La guerra del Granero*):
 - **Luz en alta resolución encima del pixel art**: sombras proyectadas con la silueta de cada
   sprite, mapa de luz por nivel, faroles y lucecitas de las unidades en los niveles oscuros,
   resplandores, rayos de sol, partículas, desenfoque del margen y viñeta.
-- **Cada capítulo tiene su hora**, y el Acto II es más oscuro que el I.
+- **Cada capítulo tiene su hora**, y el Acto II es más oscuro que el I. En el invierno los
+  faroles están muertos y los fuegos son la única luz cálida: el calor se ve.
 - **Cada unidad se reconoce por la silueta**: su postura y su equipo, hecho con lo que dejaron los
   Bípedos (una honda, un megáfono de feria, una catapulta, una cerbatana). Las mejoras se ven:
   bufandas, cascos, gafas, capas.
@@ -114,7 +160,8 @@ Campaña de los roedores (*La guerra del Granero*):
 
 ## Sonido y música
 
-Sin archivos: todo se sintetiza con WebAudio. Los efectos tienen un sonido por arma. La música es
+Sin archivos: todo se sintetiza con WebAudio. Los efectos tienen un sonido por arma, y el fuego
+cruje cuando lo atizan y sisea cuando la nieve lo apaga. La música es
 un secuenciador por pasos con un estilo por bando (más uno de noche, uno de invierno, el del menú y
 el de la Rueda) y tres capas que suben con la partida: calma, oleada y jefe o última oleada. El
 motivo de la Rueda son nueve notas que suenan en todos los estilos, en mayor del lado de los gatos
@@ -124,10 +171,28 @@ y en menor del de los roedores: la misma melodía desde los dos bandos.
 
 `node tools/simulate.js` juega cada nivel con un bot heurístico:
 
-- *Equilibrada* (mezcla de roles, mejoras, espera la cuenta regresiva): gana los ocho niveles con 7 a 9 oportunidades. En los capítulos 4 le roban entre 390 y 470 y recupera casi todo.
-- *Agresiva* (adelanta todas las oleadas): gana los capítulos 1 y 2 y cae en los 3 y 4.
+- *Equilibrada* (mezcla de roles, mejoras, espera la cuenta regresiva): gana los diez niveles con 7 a 9 oportunidades. En los capítulos 4 le roban entre 390 y 470 y recupera casi todo.
+- *Agresiva* (adelanta todas las oleadas): gana los capítulos 1 y 2 y cae del 3 en adelante.
 - *Solo básicas*: gana los capítulos 1 y 2 con pérdidas y sufre en adelante.
 - *Perezosa* (tres unidades): pierde todo.
+
+Capítulo 5, con diez semillas (`node tools/simulate.js 5 --seeds 10 --vidas`, y `15`):
+
+| | El Río Helado | La Acequia Helada |
+|---|---|---|
+| Equilibrada | gana 10 de 10, quedan 7,9 vidas | gana 10 de 10, quedan 7,4 escapes |
+| Fuegos que compra | 3 | 3 |
+| Unidades que pelean al calor | 99 % | 94 % |
+| Veces que la nieve le apaga un fuego | 3,0 | 5,7 |
+| Equilibrada sin apoyo | pierde 10 de 10, entre las oleadas 4 y 6 | pierde 10 de 10, entre las oleadas 4 y 6 |
+| Agresiva | pierde en la oleada 7 | pierde en la oleada 7 |
+| Solo básicas | pierde en la oleada 8 | pierde en la oleada 5 |
+| Perezosa | pierde en la oleada 2 | pierde en la oleada 2 |
+
+En el capítulo 4 la equilibrada terminaba con 9,0 y 8,3: el invierno cuesta alrededor de una
+oportunidad más, y sin fuego no se gana. Si con personas resulta duro, la primera palanca es
+bajar `hpMult` de 1,35 a 1,3. El método y las variantes que se probaron (sin nieve, fuego siempre
+pegado al camino, hielo sin construir, llegar con pocas vidas) están en `docs/cap5/`.
 
 El bot no sabe defender la entrada ni cambiar prioridades, así que un humano que entienda a los
 ladrones lo tendrá algo más fácil. Falta calibrar con personas.
@@ -136,13 +201,16 @@ ladrones lo tendrá algo más fácil. Falta calibrar con personas.
 
 En orden:
 
-1. **Capítulo 5 · El Invierno Largo**: mecánica de frío y hoguera. Ver TRAMA.md. El arte ya está
-   sembrado y espera al nivel: el tema `invierno`, los braseros y fogatas, y los perros que miran
-   desde el borde (`watchers`).
-2. **Capítulo 6 · La marcha al Molino**: los dos bandos en el mismo mapa, desde lados opuestos.
-3. **Los Fieles**: tercer bando solo como enemigo, y el nivel final con unidades de los dos bandos.
-4. **Rasgos por encarnación**: cada personaje nace con un rasgo pequeño (más alcance, unidades más
+1. **Capítulo 6 · La marcha al Molino**: los dos bandos en el mismo mapa, desde lados opuestos.
+   El frío ya admite deshielo (una oleada con `cold: 0`) y el tema `invierno`, de día, espera a
+   ese nivel.
+2. **Los Fieles**: tercer bando solo como enemigo, y el nivel final con unidades de los dos
+   bandos. La nieve que apaga fuegos (`douses`) queda lista para la Jauría, y el calor no mira
+   el bando de quien se sienta cerca.
+3. **Rasgos por encarnación**: cada personaje nace con un rasgo pequeño (más alcance, unidades más
    baratas) para que cada vuelta de la Rueda se sienta distinta.
-5. **Animación**: vista de frente y de espaldas para los enemigos que suben o bajan. Las unidades
+4. **Animación**: vista de frente y de espaldas para los enemigos que suben o bajan. Las unidades
    ya tienen sus propios cuadros de ataque.
-6. **Unidades aéreas** y **modo sin fin**, cuando las dos campañas estén completas.
+5. **Unidades aéreas** y **modo sin fin**, cuando las dos campañas estén completas.
+6. **Probar el invierno con personas**: si entienden por qué una unidad tira lento y si
+   descubren el corazón seguro del bolsillo, llegando con nueve oportunidades y con cuatro.
