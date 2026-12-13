@@ -191,8 +191,10 @@
 
     /** Registra `lost` oportunidades perdidas en el nivel `levelName`.
      *  Devuelve un relato por cada una: { k, text, ninth, remaining }.
-     *  `special` permite un texto propio para la primera de ellas (por ejemplo, un eco). */
-    loseLives(lost, levelName, special = null) {
+     *  `special` permite un texto propio para la primera de ellas (por ejemplo, un eco).
+     *  `levelDeaths` son los relatos propios del nivel que quedan por contar (campo "deaths" del nivel): se
+     *  gastan en orden, uno por oportunidad, antes que los del bando. La octava y la novena conservan los suyos. */
+    loseLives(lost, levelName, special = null, levelDeaths = null) {
       const f = this.faction;
       const out = [];
       const n = Number.isFinite(lost) ? lost : 0;
@@ -202,6 +204,7 @@
         const ninth = k >= MAX_LIVES;
         let text = ninth ? f.ninth(this.character.name, levelName) : f.deaths[Math.min(k - 1, f.deaths.length - 1)];
         if (!ninth && i === 0 && special) text = special;
+        else if (!ninth && k <= 7 && Array.isArray(levelDeaths) && levelDeaths.length) text = levelDeaths.shift();
         out.push({ k, text, ninth, remaining: this.data.lives });
         this.log(ninth ? 'ninth' : 'death', text, { k, level: levelName });
       }

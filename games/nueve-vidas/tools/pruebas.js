@@ -234,6 +234,258 @@ prueba('registro: difficulty tiene que ser un número de 1 a 5', () => {
   } finally { forget(); TD.contentErrors.length = 0; }
 });
 
+/* ------------------------------------------------------------------ frío */
+/** Un nivel de pruebas con frío, armado a mano (no pasa por el registro): un camino recto, una hoguera
+ *  en (4,3) y una franja de agua helada abajo. */
+function coldLevel(extra = {}) {
+  return {
+    id: 'prueba-frio', faction: 'gatos', name: 'Prueba de frío', startCans: 1e6,
+    cold: { delay: 1, fireRadius: 1.5, ice: true },
+    towers: ['vigia', 'zarpas', 'lince', 'fogonera'],
+    map: [
+      '............',
+      'S##########E',
+      '............',
+      '....H.......',
+      '............',
+      '~~~~~~~~~~~~',
+    ],
+    waves: [[TD.g('raton', 1)]],
+    ...extra,
+  };
+}
+const coldGame = (extra, events) => {
+  const g = new TD.Game(coldLevel(extra), { rng: TD.util.rng(5), onEvent: events ? (type, p) => events.push({ type, p }) : undefined });
+  g.lives = 1e9; // lo que se mide no depende de cuántos lleguen
+  return g;
+};
+/** Mantiene enemigos que no mueren a tiro de todo el camino y devuelve cada cuánto dispara la unidad. */
+function shotPeriods(g, tower, secs) {
+  const times = [];
+  const onEvent = g.onEvent;
+  g.onEvent = (type, p, game) => { if (type === 'shoot' && p === tower) times.push(g.time); return onEvent && onEvent.call(g, type, p, game); };
+  for (let i = 0; i < secs * 60; i++) {
+    if (i % 45 === 0) { const e = g.spawnEnemy('capibara', 0, 0); e.hp = e.maxHp = 1e9; }
+    g.update(1 / 60);
+  }
+  g.onEvent = onEvent;
+  return times.slice(1).map((t, i) => t - times[i]).slice(2); // sin los primeros, que dependen de cuándo llegó el primer enemigo
+}
+const tileDist = (a, b) => Math.hypot(a.c - b.c, a.r - b.r);
+/** Cuántas casillas del mapa están al calor, sin contar la (c, r) (la del fuego que se mide). */
+function warmTilesAround(g, c, r) {
+  let n = 0;
+  for (let rr = 0; rr < g.map.rows; rr++) for (let cc = 0; cc < g.map.cols; cc++) if ((cc !== c || rr !== r) && g.isWarmTile(cc, rr)) n++;
+  return n;
+}
+
+prueba('frío: lejos del fuego cada ataque tarda coldDelay segundos más; al calor, lo de siempre', () => {
+  const g = coldGame();
+  const cold = g.build('vigia', 9, 0), warm = g.build('vigia', 4, 2); // la segunda, pegada a la hoguera
+  assert.ok(cold && warm);
+  assert.strictEqual(cold.warm, false, 'construir ya anota el calor, sin esperar al primer tick');
+  assert.strictEqual(warm.warm, true);
+  const rate = cold.stats.rate;
+  assert.ok(near(cold.chill, 1 / (1 + rate * 1)) && warm.chill === 1);
+  const tick = 1 / 60 + 1e-9;
+  for (const dt of shotPeriods(g, cold, 40)) assert.ok(dt >= 1 / rate + 1 - 1e-9 && dt <= 1 / rate + 1 + 2 * tick, `la Vigía fría disparó a los ${dt.toFixed(3)} s; le tocan ${(1 / rate + 1).toFixed(3)}`);
+  const g2 = coldGame();
+  const w2 = g2.build('vigia', 4, 2);
+  for (const dt of shotPeriods(g2, w2, 20)) assert.ok(dt >= 1 / rate - 1e-9 && dt <= 1 / rate + tick, `la Vigía al calor disparó a los ${dt.toFixed(3)} s; le tocan ${(1 / rate).toFixed(3)}`);
+  // La demora es fija: a la lenta le pesa menos que a la rápida.
+  const lince = coldGame().build('lince', 9, 0);
+  assert.ok(lince.chill > cold.chill, 'el Lince conserva más ritmo que la Vigía');
+});
+
+prueba('frío: la oleada que trae "cold" cambia la demora desde que empieza, y con 0 deshiela', () => {
+  const events = [];
+  const waves = [[TD.g('raton', 1)], [TD.g('raton', 1)], { cold: 1, groups: [TD.g('raton', 1)] }, [TD.g('raton', 1)], { cold: 0, groups: [TD.g('raton', 1)] }];
+  const g = coldGame({ cold: { delay: 0.5, fireRadius: 1.5, ice: true }, waves }, events);
+  const t = g.build('vigia', 9, 0);
+  const seen = [];
+  for (let w = 0; w < waves.length; w++) {
+    g.state = 'countdown';
+    assert.ok(g.startNextWave(false));
+    seen.push([g.coldDelay, t.chill]);
+  }
+  const r = t.stats.rate;
+  assert.deepStrictEqual(seen.map((x) => x[0]), [0.5, 0.5, 1, 1, 0], 'el valor se mantiene hasta que otra oleada lo cambia');
+  assert.ok(near(seen[0][1], 1 / (1 + r * 0.5)) && near(seen[2][1], 1 / (1 + r)) && seen[4][1] === 1, 'y el ritmo de la unidad fría lo sigue');
+  assert.deepStrictEqual(events.filter((e) => e.type === 'cold').map((e) => e.p), [{ delay: 1, prev: 0.5 }, { delay: 0, prev: 1 }], 'avisa solo cuando cambia');
+  // Las herramientas de capturas saltan de oleada: el frío es el de la oleada a la que se llega, no el de la que se dejó.
+  const jump = coldGame({ cold: { delay: 0.5, fireRadius: 1.5, ice: true }, waves });
+  jump.waveIndex = 2; jump.state = 'countdown';
+  assert.ok(jump.startNextWave(false));
+  assert.strictEqual(jump.coldDelay, 1, 'saltar a la oleada 4 trae el frío que fijó la 3');
+  // Fuera del registro, un nivel con "cold" a medias toma los valores por defecto.
+  const d = new TD.Game(coldLevel({ cold: { ice: true } }));
+  assert.deepStrictEqual([d.cold.delay, d.cold.fireRadius, d.coldDelay], [1, 1.5, 1]);
+});
+
+prueba('frío: abrigan la hoguera (sus 8 vecinas) y la unidad de calor encendida, según su nivel', () => {
+  const g = coldGame();
+  assert.deepStrictEqual(g.map.fires, [{ c: 4, r: 3 }]);
+  for (let r = 0; r < g.map.rows; r++) for (let c = 0; c < g.map.cols; c++) {
+    assert.strictEqual(g.isWarmTile(c, r), tileDist({ c, r }, { c: 4, r: 3 }) < 1.6, `casilla (${c},${r})`);
+  }
+  const base = warmTilesAround(g, -9, -9);
+  const f = g.build('fogonera', 9, 3);
+  assert.ok(f && f.lit && f.warm && f.chill === 1);
+  assert.strictEqual(warmTilesAround(g, 9, 3) - base, 8, 'nivel 1: las 8 de alrededor');
+  const far = g.build('vigia', 11, 3); // a dos casillas: fuera del nivel 1, dentro del 2
+  assert.strictEqual(far.warm, false);
+  assert.ok(g.upgrade(f));
+  assert.strictEqual(far.warm, true, 'mejorar el fuego abriga al instante, aunque el juego esté en pausa');
+  assert.strictEqual(warmTilesAround(g, 9, 3) - base, 20, 'nivel 2: 5×5 sin las esquinas');
+  assert.ok(g.upgrade(f));
+  assert.strictEqual(warmTilesAround(g, 9, 3) - base, 24, 'nivel 3: 5×5 completo');
+  assert.ok(f.stats.ember, 'y es brasa viva');
+  assert.ok(g.sell(f));
+  assert.strictEqual(far.warm, false, 'al venderlo, la unidad vuelve a tiritar sin esperar al siguiente tick');
+  // La hoguera bloquea: no se construye encima.
+  assert.strictEqual(g.buildReason(TD.towers.vigia, 4, 3), 'Ahí no se puede construir');
+});
+
+prueba('frío: sobre el agua helada cabe una unidad de ataque, pero no prende un fuego', () => {
+  const g = coldGame();
+  assert.ok(g.map.isIce(3, 5) && g.map.isBuildable(3, 5) && !g.map.isIce(3, 4));
+  assert.strictEqual(g.buildReason(TD.towers.fogonera, 3, 5), 'El fuego no prende sobre el hielo');
+  assert.strictEqual(g.build('fogonera', 3, 5), null);
+  assert.ok(g.build('vigia', 3, 5), 'la Vigía sí se sienta en el hielo');
+  assert.ok(g.build('fogonera', 3, 4), 'y el fuego prende en tierra');
+  // Sin "ice" (o sin frío) el agua sigue siendo agua.
+  for (const lv of [coldLevel({ cold: { delay: 1 } }), coldLevel({ cold: undefined })]) {
+    const h = new TD.Game(lv);
+    assert.ok(!h.map.isBuildable(3, 5) && !h.map.isIce(3, 5));
+    assert.strictEqual(h.buildReason(TD.towers.vigia, 3, 5), 'Ahí no se puede construir');
+  }
+});
+
+prueba('nieve: se la sacude una sola vez, sobre el primer fuego cuyo calor pisa, y lo apaga ocho segundos', () => {
+  const events = [];
+  const g = coldGame({}, events);
+  const first = g.build('fogonera', 2, 2), second = g.build('fogonera', 8, 2); // los dos pegados al camino
+  const safe = g.build('fogonera', 6, 3);                                       // a dos casillas: su calor no lo toca
+  const friend = g.build('vigia', 1, 2);                                        // solo la abriga el primer fuego
+  const e = g.spawnEnemy('lemming', 0, 0);
+  e.hp = e.maxHp = 1e9;
+  let outAt = null, backAt = null;
+  for (let i = 0; i < 15 * 60; i++) { // el lemming cruza en ocho segundos y medio; el fuego vuelve después
+    g.update(1 / 60);
+    if (outAt == null && !first.lit) { outAt = g.time; assert.strictEqual(friend.warm, true, 'en el tick del apagón todavía no se recalculó'); }
+    if (outAt != null && backAt == null) {
+      if (first.lit) backAt = g.time;
+      else if (g.time > outAt + 0.05) assert.strictEqual(friend.warm, false, 'un fuego apagado no abriga');
+    }
+  }
+  assert.ok(outAt != null, 'el lemming tenía que apagar el primer fuego');
+  assert.ok(Math.abs(backAt - outAt - 8) < 0.05, `estuvo apagado ${(backAt - outAt).toFixed(2)} s`);
+  assert.strictEqual(friend.warm, true, 'y al volver a prender abriga otra vez');
+  assert.ok(e.shook, 'ya no lleva nieve');
+  assert.strictEqual(g.stats.doused, 1, 'un lemming, un apagón: el segundo fuego ni se entera');
+  assert.ok(second.dousedUntil === 0 && safe.dousedUntil === 0);
+  const douses = events.filter((x) => x.type === 'douse');
+  assert.strictEqual(douses.length, 1);
+  assert.ok(douses[0].p.tower === first && douses[0].p.enemy === e && douses[0].p.resisted === false);
+  assert.ok(events.some((x) => x.type === 'stoke'), 'los fuegos encendidos atizan de vez en cuando');
+  // Un fuego cuyo calor no toca el camino queda a salvo aunque sea el único.
+  const g2 = coldGame();
+  const only = g2.build('fogonera', 6, 3);
+  const e2 = g2.spawnEnemy('lemming', 0, 0);
+  e2.hp = e2.maxHp = 1e9;
+  for (let i = 0; i < 30 * 60 && e2.alive; i++) g2.update(1 / 60);
+  assert.ok(only.dousedUntil === 0 && !e2.shook && g2.stats.doused === 0);
+  // Agrandarlo lo expone: con 2,25 casillas su calor ya pisa el camino.
+  assert.ok(g2.upgrade(only));
+  const e3 = g2.spawnEnemy('lemming', 0, 0);
+  e3.hp = e3.maxHp = 1e9;
+  for (let i = 0; i < 30 * 60 && e3.alive; i++) g2.update(1 / 60);
+  assert.ok(e3.shook && g2.stats.doused === 1);
+});
+
+prueba('nieve: la brasa viva no se apaga y se queda con la nieve; las hogueras del mapa no se apagan nunca', () => {
+  const events = [];
+  const g = coldGame({}, events);
+  const ember = g.build('fogonera', 2, 2), behind = g.build('fogonera', 8, 2);
+  assert.ok(g.upgrade(ember) && g.upgrade(ember) && ember.stats.ember);
+  const pack = [0, 1, 2].map(() => { const e = g.spawnEnemy('lemming', 0, 0); e.hp = e.maxHp = 1e9; return e; });
+  for (let i = 0; i < 30 * 60 && pack.some((e) => e.alive); i++) { g.update(1 / 60); assert.ok(ember.lit, 'la brasa viva no se apaga'); }
+  assert.ok(pack.every((e) => e.shook), 'los tres gastaron su nieve en ella');
+  assert.strictEqual(g.stats.doused, 0);
+  assert.strictEqual(behind.dousedUntil, 0, 'el fuego de atrás quedó intacto: la brasa hizo de señuelo');
+  const douses = events.filter((x) => x.type === 'douse');
+  assert.ok(douses.length === 3 && douses.every((x) => x.p.resisted === true && x.p.tower === ember));
+  // Solo con la hoguera del mapa: nadie tiene dónde sacudirse.
+  const g2 = coldGame({ map: ['............', 'S##########E', '....H.......', '............', '............', '~~~~~~~~~~~~'] });
+  const e = g2.spawnEnemy('lemming', 0, 0);
+  e.hp = e.maxHp = 1e9;
+  for (let i = 0; i < 30 * 60 && e.alive; i++) g2.update(1 / 60);
+  assert.ok(!e.shook && g2.stats.doused === 0);
+  assert.ok(g2.isWarmTile(4, 1) && g2.isWarmTile(3, 3), 'y la hoguera sigue abrigando');
+});
+
+prueba('nieve: un oculto no se la sacude mientras nadie lo ve, y el caído con nieve la lleva en su caída', () => {
+  const g = coldGame();
+  const f = g.build('fogonera', 2, 2);
+  const e = g.spawnEnemy('lemming', 0, 0);
+  e.hidden = true;
+  for (let i = 0; i < 4 * 60; i++) g.update(1 / 60);
+  assert.ok(!e.shook && f.lit, 'pasó oculto junto al fuego');
+  e.hidden = false;
+  const fresh = g.spawnEnemy('lemming', 0, 0);
+  fresh.takeDamage(1e9, { pierce: true });
+  const ko = g.effects.find((fx) => fx.type === 'ko');
+  assert.ok(ko && ko.snow === true, 'el que cae sin haberse sacudido se dibuja con su nieve');
+});
+
+prueba('registro: rechaza "douses" y "cold" que romperían la partida y completa a las unidades de calor', () => {
+  const base = level('jardin-olvidado');
+  const heat = (levels) => ({ id: 'prueba-unidad', faction: 'gatos', cost: 10, attack: 'heat', levels });
+  const cases = [
+    ['douses sin time', () => TD.registerEnemy(testEnemy({ douses: {} })), /"douses"/],
+    ['douses con time 0 (no apagaría nada)', () => TD.registerEnemy(testEnemy({ douses: { time: 0 } })), /"douses"/],
+    ['douses que no es un objeto', () => TD.registerEnemy(testEnemy({ douses: true })), /"douses"/],
+    ['douses con time ilegible', () => TD.registerEnemy(testEnemy({ douses: { time: 'ocho' } })), /"douses"/],
+    ['cold con demora negativa (aceleraría a las unidades)', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { delay: -1 } }), /"cold\.delay"/],
+    ['cold con demora ilegible', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { delay: 'mucho' } }), /"cold\.delay"/],
+    ['cold que no es un objeto', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: true }), /"cold"/],
+    ['cold con radio de hoguera en cero', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { fireRadius: 0 } }), /"cold\.fireRadius"/],
+    ['oleada con cold negativo', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { delay: 1 }, waves: [{ cold: -0.5, groups: [TD.g('raton', 1)] }] }), /oleada 1: "cold"/],
+    ['oleada con cold ilegible', () => TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { delay: 1 }, waves: [[TD.g('raton', 1)], { cold: '1', groups: [TD.g('raton', 1)] }] }), /oleada 2: "cold"/],
+    ['unidad de calor sin radio', () => TD.registerTower(heat([{}])), /"range"/],
+  ];
+  try {
+    TD.contentErrors.length = 0;
+    for (const [label, fn, re] of cases) {
+      assert.throws(fn, re, label);
+      assert.ok(!TD.enemies['prueba-enemigo'] && !TD.towers['prueba-unidad'] && !level('prueba-nivel'), `${label}: lo rechazado no puede quedar registrado`);
+    }
+    assert.strictEqual(TD.contentErrors.length, cases.length);
+    // Lo válido entra: nieve con su tiempo, frío sin demora escrita (vale 1 s), deshielo por oleada y una unidad de calor con solo su radio.
+    assert.deepStrictEqual(TD.registerEnemy(testEnemy({ douses: { time: 8 } })).douses, { time: 8 });
+    TD.registerLevel({ ...base, id: 'prueba-nivel', order: 999, cold: { ice: true }, waves: [{ cold: 0, groups: [TD.g('raton', 1)] }] });
+    const t = TD.registerTower(heat([{ range: 1.5 }, { range: 2, cost: 5, ember: true }]));
+    assert.deepStrictEqual(t.levels.map((l) => [l.damage, l.rate]), [[0, 1], [0, 1]], 'sin daño ni cadencia escritos valen 0 y 1');
+  } finally { forget(); TD.contentErrors.length = 0; }
+});
+
+prueba('frío: en un nivel sin "cold" nada cambia: nadie tirita, el agua no se pisa y la nieve no cuenta', () => {
+  for (const lv of TD.levels.filter((l) => !l.cold)) {
+    const g = new TD.Game(lv, { rng: TD.util.rng(3) });
+    assert.ok(g.cold === null && g.coldDelay === 0 && g.stats.doused === 0, lv.id);
+    assert.ok(!g.map.iceBuildable && g.map.water.every((w) => !g.map.isBuildable(w.c, w.r)), `${lv.id}: el agua no se construye`);
+    assert.ok(g.isWarmTile(0, 0), `${lv.id}: sin frío todo está «al calor»`);
+  }
+  // Una Vigía sin ningún fuego cerca dispara a su ritmo de siempre.
+  const g = new TD.Game({ ...coldLevel(), cold: undefined }, { rng: TD.util.rng(5) });
+  g.lives = 1e9;
+  const t = g.build('vigia', 9, 0);
+  assert.ok(t.warm && t.chill === 1);
+  const rate = t.stats.rate;
+  for (const dt of shotPeriods(g, t, 20)) assert.ok(dt >= 1 / rate - 1e-9 && dt <= 1 / rate + 1 / 60 + 1e-9, `disparó a los ${dt.toFixed(3)} s`);
+  assert.ok(t.warm && t.chill === 1, 'y ningún tick la enfrió');
+});
+
 /* ------------------------------------------------------------------- eco */
 prueba('eco: su vida escala con difficulty (×1 a ×2,8) y un valor ilegible no lo vuelve inmortal', () => {
   const base = level('patio-de-carga');
@@ -478,6 +730,58 @@ prueba('guardado: los dos relatos que le ponían género a quien juega se leen e
   for (const i of [2, 3, 4]) assert.strictEqual(d.chronicle[i].text, raw.chronicle[i].text, 'ningún otro texto se reescribe');
   // Cargar lo ya corregido no cambia nada.
   assert.deepStrictEqual(load(JSON.parse(JSON.stringify(d))).data, d);
+});
+
+prueba('capítulo 5: cada oleada trae como mucho cinco con nieve y el bolsillo tiene su corazón seguro', () => {
+  const cold = TD.levels.filter((l) => l.cold);
+  assert.deepStrictEqual(cold.map((l) => l.id), ['05-rio-helado', '15-acequia-helada']);
+  const hearts = { '05-rio-helado': [[13, 8]], '15-acequia-helada': [[13, 7], [13, 8]] };
+  for (const lv of cold) {
+    const g = new TD.Game(lv, { rng: TD.util.rng(1) });
+    g.cans = 1e6;
+    assert.strictEqual(g.map.fires.length, 3, `${lv.id}: tres hogueras`);
+    assert.strictEqual(g.waves.length, 12);
+    assert.strictEqual(g.waves.reduce((s, w) => s + w.total, 0), 398, `${lv.id}: enemigos`);
+    g.waves.forEach((w, i) => {
+      const snow = w.groups.reduce((s, x) => s + (TD.enemies[x.enemy].douses ? x.count : 0), 0);
+      assert.ok(snow <= 5, `${lv.id}, oleada ${i + 1}: ${snow} con nieve (con más, la partida se vuelve un precipicio)`);
+    });
+    assert.deepStrictEqual([g.coldDelay, g.waves[2].cold], [0.5, 1], `${lv.id}: medio segundo hasta que la oleada 3 lo lleva a uno`);
+    const support = g.availableTowers.find((d) => d.attack === 'heat');
+    assert.ok(support && support.role === 'support' && support.hotkey === '6');
+    // Distancia, en casillas, del centro de una casilla al punto más cercano por donde pasa un enemigo.
+    const reach = (c, r) => {
+      let m = Infinity; const p = g.map.center(c, r);
+      for (const path of g.map.paths) for (let d = 0; d <= path.length; d += TILE / 8) { const q = g.map.posAt(path, d); m = Math.min(m, Math.hypot(q.x - p.x, q.y - p.y) / TILE); }
+      return m;
+    };
+    for (const [c, r] of hearts[lv.id]) {
+      assert.strictEqual(g.buildReason(support, c, r), null, `${lv.id}: en (${c},${r}) se puede encender un fuego`);
+      assert.ok(reach(c, r) > support.levels[0].range + 0.5 / TILE, `${lv.id}: un fuego de nivel 1 en (${c},${r}) no toca el camino`);
+      assert.ok(reach(c, r) <= support.levels[1].range, `${lv.id}: agrandarlo sí lo expone`);
+    }
+    // Los relatos propios del nivel tampoco le ponen género a quien juega.
+    assert.strictEqual(lv.deaths.length, 3);
+    for (const t of lv.deaths) { const m = t.match(GENDERED); assert.ok(!m, `${lv.id}: «${m && m[0]}» le pone género al jugador`); }
+  }
+});
+
+prueba('relatos: los propios del nivel se cuentan en orden y antes que los del bando; la octava y la novena no cambian', () => {
+  store.clear();
+  const c = new TD.Campaign();
+  c.newGame();
+  const f = TD.factions.gatos, own = ['uno', 'dos', 'tres'];
+  const first = c.loseLives(2, 'El Río Helado', null, own);
+  assert.deepStrictEqual(first.map((x) => x.text), ['uno', 'dos']);
+  assert.deepStrictEqual(own, ['tres'], 'los contados se gastan: no se repiten en la misma partida');
+  const withEcho = c.loseLives(2, 'El Río Helado', 'un eco', own);
+  assert.deepStrictEqual(withEcho.map((x) => x.text), ['un eco', 'tres'], 'el relato del eco manda en su vida');
+  assert.deepStrictEqual(c.loseLives(1, 'El Río Helado', null, own).map((x) => x.text), [f.deaths[4]], 'sin relatos propios, los del bando');
+  c.setLives(2);
+  const last = c.loseLives(2, 'El Río Helado', null, ['no se usa', 'tampoco']);
+  assert.strictEqual(last[0].text, f.deaths[7], 'la octava conserva su relato');
+  assert.ok(last[1].ninth && last[1].text === f.ninth(c.character.name, 'El Río Helado'), 'y la novena, el suyo');
+  assert.ok(c.data.chronicle.some((e) => e.kind === 'death' && e.text === 'tres'));
 });
 
 /* ------------------------------------------------------------------ arte */

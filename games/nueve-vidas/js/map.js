@@ -1,13 +1,15 @@
 /* Nueve Vidas · mapa.
  * Convierte el dibujo ASCII del nivel en casillas y calcula, con una búsqueda
- * en anchura, el camino que va de cada madriguera (S) a la Despensa (E). */
+ * en anchura, el camino que va de cada madriguera (S) a la Despensa (E).
+ * Anota además dónde están las hogueras (H) y, en los niveles con frío y hielo,
+ * deja construir sobre el agua helada (~). */
 (function () {
   const TD = (globalThis.TD = globalThis.TD || {});
   const TILE = TD.TILE;
 
   const PATH_CHARS = new Set(['#', 'S', 'E']);
   const BUILD_CHARS = new Set(['.', ':']);
-  const KNOWN_CHARS = new Set(['.', ':', '#', 'S', 'E', '~', 'T', 'R', 'C', 'L']);
+  const KNOWN_CHARS = new Set(['.', ':', '#', 'S', 'E', '~', 'T', 'R', 'C', 'L', 'H']);
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   class GameMap {
@@ -19,7 +21,10 @@
       this.tiles = [];
       this.spawns = [];
       this.water = [];
+      this.fires = []; // hogueras (H): bloquean como un farol y, en los niveles con frío, dan calor
       this.exit = null;
+      // Con frío y hielo, el agua helada se pisa: ahí se sienta una unidad de ataque, pero no prende un fuego.
+      this.iceBuildable = !!(level.cold && level.cold.ice);
 
       level.map.forEach((row, r) => {
         if (row.length !== this.cols) {
@@ -30,6 +35,7 @@
           if (!KNOWN_CHARS.has(ch)) throw new Error(`Nivel "${id}": carácter desconocido "${ch}" en fila ${r}, columna ${c}`);
           if (ch === 'S') this.spawns.push({ c, r });
           if (ch === '~') this.water.push({ c, r });
+          if (ch === 'H') this.fires.push({ c, r });
           if (ch === 'E') {
             if (this.exit) throw new Error(`Nivel "${id}": solo puede haber una Despensa (E)`);
             this.exit = { c, r };
@@ -51,7 +57,9 @@
       if (r < 0 || c < 0 || r >= this.rows || c >= this.cols) return null;
       return this.tiles[r][c];
     }
-    isBuildable(c, r) { return BUILD_CHARS.has(this.tile(c, r)); }
+    isBuildable(c, r) { const ch = this.tile(c, r); return BUILD_CHARS.has(ch) || (this.iceBuildable && ch === '~'); }
+    /** Agua helada sobre la que se puede construir (solo en niveles con frío y hielo). */
+    isIce(c, r) { return this.iceBuildable && this.tile(c, r) === '~'; }
     isPath(c, r) { return PATH_CHARS.has(this.tile(c, r)); }
     center(c, r) { return { x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }; }
 

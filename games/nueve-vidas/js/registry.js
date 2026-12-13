@@ -51,6 +51,10 @@
       if (!secs(s.every)) throw problem(`registerEnemy: "${def.id}" tiene "summon" inválido: necesita "every" (segundos entre invocaciones, mayor que 0)`);
       if (!(Number.isInteger(s.count) && s.count >= 1)) throw problem(`registerEnemy: "${def.id}" tiene "summon" inválido: necesita "count" (cuántos invoca cada vez, un entero desde 1)`);
     }
+    // Nieve en el lomo: al sacudirla apaga un fuego esos segundos. Sin un tiempo válido lo apagaría para siempre o nunca.
+    if (def.douses != null && !(typeof def.douses === 'object' && secs(def.douses.time))) {
+      throw problem(`registerEnemy: "${def.id}" tiene "douses" inválido: necesita "time" (segundos que deja apagado el fuego, mayor que 0)`);
+    }
     // Valores por defecto seguros: sin ellos las vidas o la moneda acabarían en NaN.
     if (!Number.isFinite(def.lives)) def.lives = def.steals != null ? 0 : 1;
     if (!Number.isFinite(def.reward)) def.reward = 0;
@@ -67,6 +71,14 @@
       throw problem(`registerTower: "${def.id}" necesita al menos un nivel en "levels"`);
     }
     if (!Number.isFinite(def.cost)) throw problem(`registerTower: "${def.id}" necesita "cost" (precio)`);
+    // Las unidades de calor no atacan: sus niveles solo dicen hasta dónde abrigan ("range") y el motor completa lo demás.
+    if (def.attack === 'heat') {
+      for (const l of def.levels) {
+        if (!l || typeof l !== 'object') continue;
+        if (l.damage == null) l.damage = 0;
+        if (l.rate == null) l.rate = 1;
+      }
+    }
     def.levels.forEach((l, i) => {
       for (const k of ['damage', 'range', 'rate']) {
         if (!Number.isFinite(l[k]) || (k !== 'damage' && l[k] <= 0)) throw problem(`registerTower: "${def.id}", nivel ${i + 1}: falta "${k}" o no es un número válido`);
@@ -95,6 +107,17 @@
     if (!Array.isArray(def.waves) || !def.waves.length) {
       throw problem(`registerLevel: el nivel "${def.id}" necesita al menos una oleada en "waves"`);
     }
+    // El frío es una demora en segundos: negativa aceleraría a las unidades y un texto las dejaría en NaN.
+    const delay = (v) => Number.isFinite(v) && v >= 0;
+    if (def.cold != null) {
+      const c = def.cold;
+      if (typeof c !== 'object') throw problem(`registerLevel: el nivel "${def.id}" tiene "cold" inválido: es un objeto { delay, fireRadius, ice }`);
+      if (c.delay != null && !delay(c.delay)) throw problem(`registerLevel: el nivel "${def.id}" tiene "cold.delay" inválido (segundos que suma el frío a cada ataque, desde 0)`);
+      if (c.fireRadius != null && !secs(c.fireRadius)) throw problem(`registerLevel: el nivel "${def.id}" tiene "cold.fireRadius" inválido (casillas que abriga una hoguera, mayor que 0)`);
+    }
+    def.waves.forEach((w, i) => {
+      if (w && !Array.isArray(w) && w.cold != null && !delay(w.cold)) throw problem(`registerLevel: el nivel "${def.id}", oleada ${i + 1}: "cold" inválido (segundos que suma el frío desde esa oleada, desde 0)`);
+    });
     // Sin "order", el nivel va al final de la campaña de su bando (o al final de todo si es el primero).
     if (def.order == null) {
       const mine = TD.levels.filter((l) => l.faction === def.faction);

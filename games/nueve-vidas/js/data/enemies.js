@@ -13,17 +13,21 @@
  *  radius   radio visual/colisión en casillas
  *  look     aspecto (ver js/sprites.js → SPECIES)
  *  art      cómo va vestido en el tablero y en las vistas previas (js/walkers.js). role es el papel
- *           (enjambre, infanteria, veloz, oculto, tanque, jefe, ladron, eco) y el resto, las piezas:
+ *           (enjambre, infanteria, veloz, oculto, tanque, jefe, ladron, nieve, eco) y el resto, las piezas:
  *           pose (run, sneak, plod, strut), scarf (color del pañuelo; con wind es una bufanda al
- *           viento), raspa, goggles, helmet (dedal, chapita, minero, colador, cazo), gear (pica,
- *           tenedor, cuchara, alfiler), shield, hood, armor (tapas, lata), mask, sack (latas o
- *           semillas: lo que asoma cuando vuelve cargado), regalia (rey, reina) y ghost (eco)
+ *           viento), raspa, goggles, helmet (dedal, chapita, minero, colador, cazo, gorro: de lana,
+ *           del color que diga wool), gear (pica, tenedor, cuchara, alfiler), shield, hood,
+ *           armor (tapas, lata), mask, sack (latas o semillas: lo que asoma cuando vuelve cargado),
+ *           snow (el montón de nieve en el lomo, hasta que se lo sacude), regalia (rey, reina) y ghost (eco)
  *  hide     {up, down, style}: segundos visible / oculto (los dos mayores que 0). style: 'burrow' (bajo tierra)
  *           o 'shadow' (entre las sombras). Solo lo ven las unidades con detectsHidden.
  *  summon   {enemy, count, every}: invoca `count` refuerzos (id `enemy`) cada `every` segundos, a su paso
  *  steals   ladrón: al llegar a la base no gasta vidas (lives: 0); roba esta cantidad de latas o
  *           semillas y vuelve por donde entró. Si muere antes de salir, lo robado se recupera.
  *  speedLoaded  velocidad del ladrón cuando vuelve cargado
+ *  douses   {time}: trae nieve en el lomo. Se la sacude una sola vez, sobre la primera unidad de calor
+ *           encendida cuyo calor pisa, y la apaga `time` segundos (una brasa viva resiste, pero igual
+ *           se queda con la nieve). Solo importa en los niveles con frío ("cold").
  *  boss         jefe: barra de vida con su nombre, música propia y su caída queda en la Crónica
  *  fallName     el nombre con artículo, para ese relato («el Rey Rata Colagris cayó»)
  *  lastWords    lo que dice un jefe al caer (queda en la Crónica)
@@ -73,6 +77,12 @@
     art: { role: 'ladron', mask: 'antifaz', sack: 'latas' },
     hp: 400, speed: 3.0, speedLoaded: 1.9, armor: 3, reward: 12, lives: 0, radius: 0.28, steals: 30 });
 
+  E({ id: 'lemming', faction: 'roedores', name: 'Lemming', plural: 'Lemmings', look: 'lemming',
+    desc: 'Baja del norte con nieve en el lomo. Al pisar el calor de un brasero encendido se sacude y lo apaga ocho segundos. Lo hace una sola vez.',
+    art: { role: 'nieve', helmet: 'gorro', wool: 'rojo', snow: true },
+    hp: 110, speed: 1.3, armor: 1, reward: 8, lives: 1, radius: 0.28,
+    douses: { time: 8 } });
+
   E({ id: 'eco-roedor', faction: 'roedores', name: 'Eco', plural: 'Ecos', look: 'rat', echoTemplate: true,
     desc: 'Alguien que fuiste. Camina sin prisa y no te reconoce.',
     art: { role: 'eco', ghost: true },
@@ -117,6 +127,12 @@
     desc: 'Gato flaco con antifaz. No quita escapes: roba 30 semillas del Granero y vuelve por donde vino. Cázalo antes de que salte el muro y las recuperas.',
     art: { role: 'ladron', mask: 'antifaz', sack: 'semillas' },
     hp: 400, speed: 3.0, speedLoaded: 1.9, armor: 3, reward: 12, lives: 0, radius: 0.3, steals: 30 });
+
+  E({ id: 'montes', faction: 'gatos', name: 'Montés', plural: 'Monteses', look: 'montes', article: 'un',
+    desc: 'Gato de los montes con nieve en el lomo. Al pisar el calor de una fogata encendida se sacude y la apaga ocho segundos. Lo hace una sola vez.',
+    art: { role: 'nieve', helmet: 'gorro', wool: 'azul', snow: true },
+    hp: 110, speed: 1.3, armor: 1, reward: 8, lives: 1, radius: 0.32,
+    douses: { time: 8 } });
 
   E({ id: 'eco-gato', faction: 'gatos', name: 'Eco', plural: 'Ecos', look: 'tabby', echoTemplate: true,
     desc: 'Alguien que fuiste. Camina sin prisa y no te reconoce.',

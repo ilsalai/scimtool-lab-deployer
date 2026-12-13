@@ -27,6 +27,8 @@
       this.escaped = false;
       this.carried = 0;
       this.walked = 0;
+      // Nieve en el lomo (def.douses): se la sacude una sola vez, sobre el primer fuego cuyo calor pisa.
+      this.shook = false;
       this.id = game.nextId++;
       this.pathIndex = pathIndex;
       this.path = game.map.paths[pathIndex];
@@ -81,6 +83,27 @@
     }
 
     update(dt) {
+      this._step(dt);
+      if (this.def.douses && !this.shook && this.alive && !this.hidden) this.douse();
+    }
+
+    /** Con nieve en el lomo: se la sacude sobre la primera unidad de calor encendida cuyo calor pisa y la
+     *  apaga unos segundos. Una brasa viva (nivel 3) no se apaga, pero igual se queda con la nieve: es un
+     *  señuelo. Las hogueras del mapa no son unidades y no se apagan nunca. */
+    douse() {
+      const d = this.def.douses;
+      for (const t of this.game.towers) {
+        if (!t.lit || dist(this.x, this.y, t.x, t.y) > t.rangePx + 0.5) continue;
+        this.shook = true;
+        const resisted = !!t.stats.ember;
+        if (!resisted) { t.dousedUntil = this.game.time + d.time; t.dousedFor = d.time; this.game.stats.doused++; }
+        this.game.addEffect({ type: 'steam', x: t.x, y: t.y - 10, life: 0.9 });
+        this.game.emit('douse', { enemy: this, tower: t, resisted });
+        return;
+      }
+    }
+
+    _step(dt) {
       if (!this.alive) return;
       this.age += dt;
       this.hitFlash = Math.max(0, this.hitFlash - dt);
@@ -208,6 +231,11 @@
       this.kills = 0;
       this.damageDealt = 0;
       this.seed = game.rng() * 100;
+      // Frío (solo en niveles con "cold"): lejos del fuego, cada ataque tarda unos segundos más.
+      this.warm = true;       // lo recalcula Game.updateWarmth()
+      this.dousedUntil = 0;   // un fuego apagado por la nieve vuelve a prender en este instante (game.time)
+      this.dousedFor = 0;     // cuánto duraba ese apagón (para dibujar la cuenta regresiva)
+      if (def.attack === 'heat') this.cooldown = 1.5 + (this.seed % 1);
     }
 
     get stats() { return this.def.levels[this.level]; }
@@ -216,6 +244,12 @@
     get canUpgrade() { return this.level < this.maxLevel; }
     get upgradeCost() { return this.canUpgrade ? this.def.levels[this.level + 1].cost : 0; }
     get sellValue() { return Math.floor(this.invested * 0.7); }
+    /** Es una unidad de calor (no ataca: abriga a las que tiene cerca). */
+    get isHeat() { return this.def.attack === 'heat'; }
+    /** Un fuego encendido: da calor. La nieve lo apaga unos segundos. */
+    get lit() { return this.def.attack === 'heat' && !(this.dousedUntil > this.game.time); }
+    /** Cuánto de su ritmo conserva: 1 al calor (o sin frío); lejos del fuego, el período 1/rate crece en coldDelay segundos. */
+    get chill() { const d = this.game.coldDelay || 0; return !d || this.warm ? 1 : 1 / (1 + this.stats.rate * d); }
 
     upgrade() {
       if (!this.canUpgrade) return false;
@@ -271,6 +305,14 @@
     }
 
     update(dt) {
+      if (this.def.attack === 'heat') {
+        // No ataca: de vez en cuando atiza el fuego (solo se ve y suena).
+        this.anim = Math.max(0, this.anim - dt * 3);
+        this.cooldown -= dt;
+        if (this.cooldown <= 0) { this.cooldown = 2.5 + (this.seed % 1); if (this.lit) { this.anim = 1; this.game.emit('stoke', this); } }
+        return;
+      }
+      dt *= this.chill; // entumecida: su reloj entero corre más lento, también la animación
       this.cooldown -= dt;
       this.anim = Math.max(0, this.anim - dt * 3);
       if (this.strike) this._land(dt);

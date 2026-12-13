@@ -31,6 +31,9 @@
       this.livesAtStart = this.lives;
       this.hpMult = level.hpMult ?? 1;
       this.countdownTotal = level.countdown ?? 25;
+      // Frío (opcional): lejos del fuego, cada ataque tarda coldDelay segundos más. Sin "cold" en el nivel, nada de esto corre.
+      this.cold = level.cold ? { delay: 1, fireRadius: 1.5, ice: false, ...level.cold } : null;
+      this.coldDelay = this.cold ? this.cold.delay : 0;
 
       this.state = 'build'; // build | wave | countdown | victory | defeat
       this.waveIndex = -1;  // última oleada lanzada
@@ -44,7 +47,7 @@
       this.towers = [];
       this.projectiles = [];
       this.effects = [];
-      this.stats = { kills: 0, leaked: 0, spent: 0, earned: 0, bonus: 0, stolen: 0, recovered: 0, escaped: 0, thieves: 0 };
+      this.stats = { kills: 0, leaked: 0, spent: 0, earned: 0, bonus: 0, stolen: 0, recovered: 0, escaped: 0, thieves: 0, doused: 0 };
     }
 
     /** Agrega a una oleada avanzada el eco de una vida pasada: { name, look }. */
@@ -81,6 +84,17 @@
       }
       this.waveIndex++;
       const wave = this.waves[this.waveIndex];
+      // Una oleada puede cambiar el frío desde que empieza (la helada que aprieta, o el deshielo con 0); el valor queda para las
+      // siguientes. Se busca hacia atrás la última que lo fijó: así vale lo mismo aunque una herramienta salte de oleada.
+      if (this.cold) {
+        let delay = this.cold.delay;
+        for (let i = this.waveIndex; i >= 0; i--) if (this.waves[i].cold != null) { delay = this.waves[i].cold; break; }
+        if (delay !== this.coldDelay) {
+          const prev = this.coldDelay;
+          this.coldDelay = delay;
+          this.emit('cold', { delay, prev });
+        }
+      }
       this.spawnQueue = [];
       for (const g of wave.groups) {
         for (let i = 0; i < g.count; i++) {
@@ -121,6 +135,7 @@
       // Los efectos envejecen siempre: si no, al terminar la partida quedan congelados en pantalla.
       for (const fx of this.effects) fx.age += dt;
       this.effects = this.effects.filter((fx) => fx.age < fx.life);
+      if (this.cold && !this.finished) this.updateWarmth();
       if (this.finished) {
         // Lo que iba volando ya no tiene a quién pegarle: que no quede colgado en el aire.
         if (this.projectiles.length) this.projectiles.length = 0;
@@ -178,7 +193,7 @@
       const hold = e.koHold || 0;
       this.addEffect({ type: 'puff', x: e.x, y: e.y, radius: e.radiusPx, life: 0.5, boss: !!e.def.boss, delay: hold });
       // El caído sale despedido en contra del golpe (lo dibuja js/anim.js).
-      this.addEffect({ type: 'ko', x: e.x, y: e.y, life: e.def.boss ? 1.0 : 0.55, delay: hold, enemy: e.def.id, look: e.look || e.def.look, loot: e.carried > 0,
+      this.addEffect({ type: 'ko', x: e.x, y: e.y, life: e.def.boss ? 1.0 : 0.55, delay: hold, enemy: e.def.id, look: e.look || e.def.look, loot: e.carried > 0, snow: !!(e.def.douses && !e.shook),
         face: e.face || 1, fromX: e.hitFromX, fromY: e.hitFromY, boss: !!e.def.boss, hidden: !!e.hidden });
       if (e.carried > 0) {
         // Cazado con el botín encima: lo robado vuelve.
@@ -232,6 +247,20 @@
       }
     }
 
+    /* --------------------------------------------------------------- frío */
+    /** ¿Llega el calor a este punto? Abrigan las hogueras del mapa (H) y las unidades de calor encendidas. */
+    isWarmAt(x, y) {
+      if (!this.cold) return true;
+      const fr = this.cold.fireRadius * TILE + 0.5;
+      for (const f of this.map.fires) { const p = this.map.center(f.c, f.r); if (TD.util.dist(x, y, p.x, p.y) <= fr) return true; }
+      for (const t of this.towers) if (t.lit && TD.util.dist(x, y, t.x, t.y) <= t.rangePx + 0.5) return true;
+      return false;
+    }
+    isWarmTile(c, r) { const p = this.map.center(c, r); return this.isWarmAt(p.x, p.y); }
+    /** Anota en cada unidad si está al calor. Corre en cada tick y al construir, mejorar o vender, para que
+     *  el panel y las marcas lo sepan aunque el juego esté en pausa. */
+    updateWarmth() { for (const t of this.towers) t.warm = !this.cold || t.def.attack === 'heat' || this.isWarmAt(t.x, t.y); }
+
     /* ------------------------------------------------------ construcción */
     towerAt(c, r) { return this.towers.find((t) => t.c === c && t.r === r) || null; }
 
@@ -239,6 +268,7 @@
       if (this.finished) return 'La partida terminó';
       if (!this.availableTowers.includes(def)) return 'Esa unidad no está disponible aquí';
       if (!this.map.isBuildable(c, r)) return 'Ahí no se puede construir';
+      if (def.attack === 'heat' && this.map.isIce(c, r)) return 'El fuego no prende sobre el hielo';
       if (this.towerAt(c, r)) return `Ya hay un ${this.faction.unitWord || 'defensor'} en esa casilla`;
       if (this.cans < def.cost) {
         const n = def.cost - this.cans, f = this.faction;
@@ -255,6 +285,7 @@
       this.stats.spent += def.cost;
       const t = new TD.Tower(this, def, c, r);
       this.towers.push(t);
+      if (this.cold) this.updateWarmth();
       this.addEffect({ type: 'puff', x: t.x, y: t.y + 10, radius: 14, life: 0.4, color: 'rgba(255,255,255,0.5)' });
       this.emit('build', t);
       return t;
@@ -265,6 +296,7 @@
       this.cans -= t.upgradeCost;
       this.stats.spent += t.upgradeCost;
       t.upgrade();
+      if (this.cold) this.updateWarmth();
       this.addEffect({ type: 'ring', x: t.x, y: t.y, radius: TILE * 0.9, color: 'rgba(241,199,76,0.9)', life: 0.5 });
       this.addEffect({ type: 'sparkle', x: t.x, y: t.y, life: 0.8 });
       this.emit('upgrade', t);
@@ -276,6 +308,7 @@
       const i = this.towers.indexOf(t);
       if (i < 0) return false;
       this.towers.splice(i, 1);
+      if (this.cold) this.updateWarmth();
       this.cans += t.sellValue;
       this.addEffect({ type: 'text', text: `+${t.sellValue}`, x: t.x, y: t.y - 20, color: '#f1c74c', life: 0.9 });
       this.emit('sell', t);

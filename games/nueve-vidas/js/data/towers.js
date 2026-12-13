@@ -2,11 +2,14 @@
  * Campos:
  *  id             identificador único; es el que listan los niveles en "towers"
  *  faction        bando que puede comprarla
- *  role           basic, melee, control, splash o sniper: el rótulo de la tienda y lo que compra el simulador
- *  name, desc, hotkey   nombre, descripción de la tarjeta y tecla (1 a 5) que la elige
+ *  role           basic, melee, control, splash, sniper o support (apoyo: da calor y no ataca): el rótulo
+ *                 de la tienda y lo que compra el simulador
+ *  name, desc, hotkey   nombre, descripción de la tarjeta y tecla (1 a 6) que la elige
  *  cost           precio
  *  attack         'projectile' (dispara), 'lob' (lanza en arco con daño en área),
- *                 'melee' (salta y golpea a corta distancia), 'pulse' (onda en área)
+ *                 'melee' (salta y golpea a corta distancia), 'pulse' (onda en área),
+ *                 'heat' (no ataca: en los niveles con frío abriga a las unidades que tiene a "range"
+ *                 casillas; sus niveles solo llevan range, cost y, si acaso, ember)
  *  projectile     aspecto del proyectil: piedra, bellota, dardo, sardina, nuez
  *  projSpeed      velocidad del proyectil en casillas por segundo
  *  pulseColor     color de la onda de las unidades 'pulse'
@@ -15,15 +18,16 @@
  *  targeting      prioridad por defecto: 'first' (más adelantado), 'last', 'strong' (más vida), 'near',
  *                 'loot' (ladrones primero). El jugador puede cambiarla en el panel de la unidad.
  *  base           dónde se sienta (js/sprites.js → base): post, rock, stump, catapult, tallrock, mound;
- *                 brasero y fogata llevan fuego animado y esperan a la hoguera del capítulo 5
+ *                 brasero y fogata llevan fuego animado (y un cuadro apagado, 'off') para las unidades de calor
  *  look           especie (ver js/sprites.js → SPECIES)
  *  art            cómo se ve en el tablero (js/poses.js): pose (stand, crouch, howl,
- *                 aim, operate), gear (honda, garras, megafono, catapulta, cerbatana,
- *                 pajita, silbato, puas) y adornos que aparecen con las mejoras
+ *                 aim, operate, warm), gear (honda, garras, megafono, catapulta, cerbatana,
+ *                 pajita, silbato, puas, atizador, rama) y adornos que aparecen con las mejoras
  *                 (scarf, helmet, goggles: nivel en que aparecen, cape)
  *  levels[]       estadísticas por nivel. "cost" en los niveles 2 y 3 es el precio de la mejora.
  *     damage, range (casillas), rate (ataques por segundo), splash (radio en casillas),
- *     slow (fracción de velocidad que quita: 0.4 es un 40 %, nunca 1 o más), slowDuration (segundos; 2 si falta)
+ *     slow (fracción de velocidad que quita: 0.4 es un 40 %, nunca 1 o más), slowDuration (segundos; 2 si falta),
+ *     ember (unidades de calor: brasa viva, la nieve de lemmings y monteses ya no la apaga)
  */
 (function () {
   const TD = globalThis.TD;
@@ -80,6 +84,16 @@
       { damage: 185, range: 5.2, rate: 0.45, cost: 210 },
     ] });
 
+  T({ id: 'fogonera', role: 'support', faction: 'gatos', name: 'Fogonera', hotkey: '6', cost: 60, look: 'persa', base: 'brasero',
+    desc: 'Gata persa que cuida un brasero en un tacho de los Bípedos. No ataca: los gatos a su calor no se entumecen. Al rojo vivo, la nieve ya no lo apaga.',
+    attack: 'heat', targeting: 'first',
+    art: { pose: 'warm', gear: 'atizador', scarf: 'rojo' },
+    levels: [
+      { range: 1.5 },                          // las 8 casillas de alrededor
+      { range: 2.25, cost: 45 },               // 5×5 sin las esquinas (20 casillas)
+      { range: 2.9, cost: 50, ember: true },   // 5×5 completo (24) y brasa viva: la nieve no la apaga
+    ] });
+
   /* --------------------------------------------------------------- Roedores */
   T({ id: 'hondera', role: 'basic', faction: 'roedores', name: 'Hondera', hotkey: '1', cost: 50, look: 'squirrel', base: 'stump',
     desc: 'Ardilla con honda de bellotas. Barata, rápida y con buena puntería.',
@@ -129,5 +143,15 @@
       { damage: 75, range: 4.5, rate: 0.35 },
       { damage: 120, range: 4.8, rate: 0.4, cost: 130 },
       { damage: 185, range: 5.2, rate: 0.45, cost: 210 },
+    ] });
+
+  T({ id: 'atizadora', role: 'support', faction: 'roedores', name: 'Atizadora', hotkey: '6', cost: 60, look: 'chinchilla', base: 'fogata',
+    desc: 'Chinchilla de las montañas que atiza una fogata entre piedras. No ataca: los roedores a su calor no se entumecen. Al rojo vivo, la nieve ya no la apaga.',
+    attack: 'heat', targeting: 'first',
+    art: { pose: 'warm', gear: 'rama', scarf: 'azul' },
+    levels: [
+      { range: 1.5 },
+      { range: 2.25, cost: 45 },
+      { range: 2.9, cost: 50, ember: true },
     ] });
 })();
