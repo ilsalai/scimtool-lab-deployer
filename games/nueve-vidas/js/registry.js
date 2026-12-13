@@ -24,8 +24,14 @@
     for (const k of ['hp', 'speed']) {
       if (!(Number.isFinite(def[k]) && def[k] > 0)) throw new Error(`registerEnemy: "${def.id}" necesita "${k}" (un número mayor que 0)`);
     }
+    // Ladrones: lo que roban y su paso cargado tienen que ser números positivos.
+    for (const k of ['steals', 'speedLoaded']) {
+      if (def[k] != null && !(Number.isFinite(def[k]) && def[k] > 0)) throw new Error(`registerEnemy: "${def.id}" tiene "${k}" inválido (un número mayor que 0)`);
+    }
+    if (def.lives != null && !(Number.isFinite(def.lives) && def.lives >= 0)) throw new Error(`registerEnemy: "${def.id}" tiene "lives" inválido (un número desde 0)`);
+    if (def.lives === 0 && def.steals == null) throw new Error(`registerEnemy: "${def.id}" tiene "lives: 0" pero no roba: un enemigo que no quita vidas tiene que ser ladrón ("steals")`);
     // Valores por defecto seguros: sin ellos las vidas o la moneda acabarían en NaN.
-    if (!Number.isFinite(def.lives)) def.lives = 1;
+    if (!Number.isFinite(def.lives)) def.lives = def.steals != null ? 0 : 1;
     if (!Number.isFinite(def.reward)) def.reward = 0;
     if (!Number.isFinite(def.armor)) def.armor = 0;
     if (!Number.isFinite(def.radius)) def.radius = 0.3;

@@ -655,13 +655,13 @@
         case 'echoKill': {
           const f = game.faction, text = f.echoKill(this.campaign.character.name, payload.echo.name);
           this.toast(text, 'wave', 6500);
-          this.campaign.log('echo', text); this.campaign.save();
+          this.campaign.logOnce('echo', text, this.level.name);
           break;
         }
         case 'bossKill': {
           const text = `${payload.def.name} cayó. ${payload.def.lastWords || ''}`.trim();
           this.toast(text, 'wave', 6500);
-          this.campaign.log('boss', text); this.campaign.save();
+          this.campaign.logOnce('boss', text, this.level.name);
           break;
         }
         case 'victory': this.onVictory(); break;

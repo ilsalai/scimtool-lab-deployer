@@ -34,7 +34,9 @@
     if (!d.warShown || typeof d.warShown !== 'object') {
       // Guardados anteriores marcaban la guerra en el personaje.
       d.warShown = {};
-      if (ch.warWon) d.warShown[d.faction] = TD.levelsOf(d.faction).length;
+      // Se anotan los niveles que estaban ganados, no los que existen hoy: si después se agregaron
+      // capítulos, ganarlos tiene que volver a celebrar la guerra.
+      if (ch.warWon) d.warShown[d.faction] = TD.levelsOf(d.faction).filter((l) => d.progress[d.faction][l.id] && d.progress[d.faction][l.id].won).length;
     }
     return d;
   }
@@ -95,6 +97,15 @@
     log(kind, text, extra = {}) {
       this.data.chronicle.push({ kind, text, time: Date.now(), incarnation: this.data.incarnation, faction: this.data.faction, ...extra });
       if (this.data.chronicle.length > 500) this.data.chronicle.splice(0, this.data.chronicle.length - 500);
+    }
+
+    /** Anota un hecho una sola vez por encarnación y nivel (un jefe o un eco no caen dos veces en la misma vida). */
+    logOnce(kind, text, level) {
+      const inc = this.data.incarnation;
+      if (this.data.chronicle.some((e) => e.kind === kind && e.incarnation === inc && e.level === level)) return false;
+      this.log(kind, text, { level });
+      this.save();
+      return true;
     }
 
     /** Registra `lost` oportunidades perdidas en el nivel `levelName`.

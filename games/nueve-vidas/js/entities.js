@@ -64,7 +64,8 @@
     }
 
     speedNow() {
-      let s = (this.returning && this.def.speedLoaded ? this.def.speedLoaded : this.def.speed) * TILE;
+      // Solo va lento si de verdad carga algo: con las manos vacías vuelve a su paso.
+      let s = (this.returning && this.carrying && this.def.speedLoaded ? this.def.speedLoaded : this.def.speed) * TILE;
       const sl = this._activeSlow();
       if (sl) s *= 1 - sl.factor;
       return s;
@@ -225,12 +226,14 @@
         let score;
         switch (this.targeting) {
           // Ladrones primero: los que ya llevan botín (el más cerca de escapar), luego los que vienen a robar.
-          case 'loot': score = (e.carrying ? -2e6 : e.isThief ? -1e6 : 0) + e.remaining; break;
+          case 'loot': score = (e.carrying ? -2e6 : e.isThief && !e.returning ? -1e6 : 0) + e.remaining; break;
           case 'last': score = -e.remaining; break;
           case 'strong': score = -e.hp * 1000 + e.remaining; break;
           case 'near': score = dist(this.x, this.y, e.x, e.y); break;
           default: score = e.remaining; // 'first'
         }
+        // Un ladrón que vuelve sin nada ya no puede hacer daño: solo se le dispara si no hay nadie más.
+        if (e.returning && !e.carrying) score += 1e9;
         if (score < bestScore) { bestScore = score; best = e; }
       }
       return best;

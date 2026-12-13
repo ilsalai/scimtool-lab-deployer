@@ -116,7 +116,11 @@
       // Los efectos envejecen siempre: si no, al terminar la partida quedan congelados en pantalla.
       for (const fx of this.effects) fx.age += dt;
       this.effects = this.effects.filter((fx) => fx.age < fx.life);
-      if (this.finished) return;
+      if (this.finished) {
+        // Lo que iba volando ya no tiene a quién pegarle: que no quede colgado en el aire.
+        if (this.projectiles.length) this.projectiles.length = 0;
+        return;
+      }
       this.time += dt;
 
       if (this.state === 'wave') {
