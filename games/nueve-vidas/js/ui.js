@@ -63,6 +63,8 @@
         const p = this.renderer.pointFromEvent(e);
         const m = this.game.map;
         this.hover = p.c >= 0 && p.r >= 0 && p.c < m.cols && p.r < m.rows ? { c: p.c, r: p.r } : null;
+        // En táctil, la casilla armada sigue al dedo: tras un arrastre, la palomita está donde se soltó.
+        if (e.pointerType === 'touch' && this.placing) this.touchTile = this.hover ? { c: this.hover.c, r: this.hover.r } : null;
       });
       cv.addEventListener('pointerleave', (e) => {
         // En táctil el dedo "sale" al levantarlo: se conserva la casilla para mostrar el alcance.
@@ -735,10 +737,10 @@
         case 'sell': au.play('sell'); this.select(null); break;
         case 'shoot': { const gear = (payload.def.art || {}).gear; au.play(gear === 'honda' ? 'snap' : gear === 'cerbatana' || gear === 'pajita' ? 'blow' : 'shoot'); break; }
         case 'lob': au.play('lob'); break;
-        case 'splash': au.play('thud'); TD.anim.shake(2.4, 0.26); TD.anim.freeze(0.06, this.speed); TD.anim.pow(game, payload.tx, payload.ty, payload.kind); break;
+        case 'splash': au.play('thud'); TD.anim.shake(2.4, 0.26, this.speed); TD.anim.freeze(0.06, this.speed); TD.anim.pow(game, payload.tx, payload.ty, payload.kind); break;
         case 'pounce': au.play('pounce'); break;
-        case 'strike': au.play('slash'); TD.anim.shake(1.6, 0.16); TD.anim.freeze(0.05, this.speed); TD.anim.pow(game, payload.leapX, payload.leapY, payload.def.faction === 'roedores' ? 'roedores' : 'gatos'); break;
-        case 'hit': if (payload.kind === 'dardo') { au.play('pierce'); TD.anim.shake(1.2, 0.12); } else au.play('hit'); break;
+        case 'strike': au.play('slash'); TD.anim.shake(1.6, 0.16, this.speed); TD.anim.freeze(0.05, this.speed); TD.anim.pow(game, payload.leapX, payload.leapY, payload.def.faction === 'roedores' ? 'roedores' : 'gatos'); break;
+        case 'hit': if (payload.kind === 'dardo') { au.play('pierce'); TD.anim.shake(1.2, 0.12, this.speed); } else au.play('hit'); break;
         case 'pulse': { const gear = (payload.def.art || {}).gear; au.play(gear === 'megafono' ? 'honk' : gear === 'silbato' ? 'whistle' : 'pulse'); break; }
         case 'kill': au.play('kill'); break;
         case 'summon': au.play('summon'); break;
@@ -832,7 +834,7 @@
       // Pausa de impacto: unas centésimas congeladas tras un golpe fuerte (la sacudida sigue).
       const still = this.screen || TD.anim.frozen();
       if (!still) for (let i = 0; i < this.speed; i++) this.game.update(dt);
-      this.renderer.draw(still ? 0 : dt * this.speed, { hover: this.hover, placing: this.placing, selected: this.selected, confirm: !!(this.placing && this.touchTile) }, still ? 0 : gap);
+      this.renderer.draw(still ? 0 : dt * this.speed, { hover: this.hover, placing: this.placing, selected: this.selected, confirm: !!(this.placing && this.touchTile && this.hover && this.hover.c === this.touchTile.c && this.hover.r === this.touchTile.r), under: !!this.screen }, still ? 0 : gap);
       this.updateHUD();
     }
   }

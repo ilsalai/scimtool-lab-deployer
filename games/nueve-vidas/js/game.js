@@ -179,7 +179,7 @@
       this.addEffect({ type: 'puff', x: e.x, y: e.y, radius: e.radiusPx, life: 0.5, boss: !!e.def.boss, delay: hold });
       // El caído sale despedido en contra del golpe (lo dibuja js/anim.js).
       this.addEffect({ type: 'ko', x: e.x, y: e.y, life: e.def.boss ? 1.0 : 0.55, delay: hold, enemy: e.def.id, look: e.look || e.def.look, loot: e.carried > 0,
-        face: e.dx < 0 ? -1 : 1, fromX: e.hitFromX, fromY: e.hitFromY, boss: !!e.def.boss, hidden: !!e.hidden });
+        face: e.face || 1, fromX: e.hitFromX, fromY: e.hitFromY, boss: !!e.def.boss, hidden: !!e.hidden });
       if (e.carried > 0) {
         // Cazado con el botín encima: lo robado vuelve.
         this.cans += e.carried;

@@ -27,13 +27,20 @@
   /* -------------------------------------- sacudida y pausa de impacto */
   // Van en tiempo real (no en tiempo de juego): siguen corriendo durante la pausa de impacto.
   const now = () => (globalThis.performance ? performance.now() : Date.now()) / 1000;
-  const jolt = { amp: 0, dur: 1, until: 0, freezeUntil: 0, lastFreeze: -9 };
+  const jolt = { amp: 0, dur: 1, until: 0, freezeUntil: 0, lastFreeze: -9, lastHit: -9, lastAmp: 0 };
 
-  /** Sacude el tablero `amp` píxeles de arte durante `dur` segundos (si el jugador no la apagó). */
-  function shake(amp, dur = 0.22) {
+  /** Sacude el tablero `amp` píxeles de arte durante `dur` segundos (si el jugador no la apagó).
+   *  Los golpes corrientes (menos de 2.5) van con mesura: uno cada 0.35 s como mucho, salvo que llegue
+   *  uno más fuerte, y duran menos cuanto más rápido corre la partida. Si no, a ×3 sería un temblor
+   *  continuo. Lo que de verdad pesa (una fuga, la caída de un jefe) pasa siempre. */
+  function shake(amp, dur = 0.22, speed = 1) {
     if (!settings.shake) return;
     const n = now(), left = n < jolt.until ? jolt.amp * ((jolt.until - n) / jolt.dur) ** 2 : 0;
     if (amp < left) return;
+    if (amp < 2.5) {
+      if (n - jolt.lastHit < 0.35 && amp <= jolt.lastAmp) return;
+      jolt.lastHit = n; jolt.lastAmp = amp; dur /= Math.max(1, speed);
+    }
     jolt.amp = amp; jolt.dur = dur; jolt.until = n + dur;
   }
   /** Desplazamiento de este cuadro, en píxeles de arte enteros (o null). */

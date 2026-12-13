@@ -44,7 +44,7 @@
       this.hitDelay = 0;   // el destello de un golpe que todavía no se ve
       this.koHold = 0;
       this.seed = Math.random() * 1000;
-      this.x = 0; this.y = 0; this.dx = 1; this.dy = 0;
+      this.x = 0; this.y = 0; this.dx = 1; this.dy = 0; this.face = 1;
       this._updatePos();
     }
 
@@ -144,6 +144,8 @@
       // Al volver mira hacia la salida.
       this.dx = this.returning ? -p.dx : p.dx;
       this.dy = this.returning ? -p.dy : p.dy;
+      // Hacia dónde mira: la última dirección horizontal (en un tramo vertical no se da la vuelta).
+      if (Math.abs(this.dx) > 0.3) this.face = this.dx > 0 ? 1 : -1;
     }
 
     /** Aplica daño teniendo en cuenta la armadura. Devuelve el daño real. */

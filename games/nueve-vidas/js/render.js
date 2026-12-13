@@ -312,7 +312,8 @@
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       ctx.imageSmoothingEnabled = false;
       // Sacudida de impacto: todo el tablero se corre unos píxeles de arte durante este cuadro.
-      const jolt = TD.anim ? TD.anim.shakeOffset() : null;
+      // El cuadro fijo que queda detrás de un menú no se sacude: quedaría corrido mientras dure el menú.
+      const jolt = TD.anim && !ui.under ? TD.anim.shakeOffset() : null;
       const ox0 = this.ox, oy0 = this.oy;
       if (jolt) {
         this.ox += jolt[0]; this.oy += jolt[1];
@@ -519,8 +520,7 @@
 
     /** Sprite de un enemigo en este instante (el cuadro de paso depende de lo que avanzó). */
     enemySprite(e) {
-      if (Math.abs(e.dx) > 0.3) e._face = e.dx > 0 ? 1 : -1;
-      const face = e._face || 1;
+      const face = e.face || 1;
       if (e.hidden && e.def.hide.style === 'burrow') {
         const f = Math.floor(this.t * 8) % 2;
         return { spr: TD.walkers.mound(e.def, f), flip: false, mound: true };
@@ -609,6 +609,7 @@
     drawGhost(ctx, def, hover, t, ok, confirm) {
       const ax = Math.round((hover.c + 0.5) * ART), ay = Math.round((hover.r + 0.5) * ART) + 9;
       const base = SPR.baseSprite(def.base, 0), unit = TD.poses.unit(def, 0, 'idle', 0, [0, 1, 0, -1][Math.floor(t * 1.5) % 4]);
+      ctx.imageSmoothingEnabled = false; // se dibuja después de la luz, que lo deja encendido: es pixel art
       ctx.globalAlpha = ok ? 0.8 : 0.45;
       this.blit(ctx, base.cv, base, ax, ay, false);
       this.blit(ctx, unit.cv, unit, ax + base.seatX, ay + base.seatY, false);
@@ -624,6 +625,7 @@
       if (ok) { ctx.moveTo(bx - 3, by); ctx.lineTo(bx - 1, by + 2.5); ctx.lineTo(bx + 3, by - 2.5); }
       else { ctx.moveTo(bx - 2.5, by - 2.5); ctx.lineTo(bx + 2.5, by + 2.5); ctx.moveTo(bx + 2.5, by - 2.5); ctx.lineTo(bx - 2.5, by + 2.5); }
       ctx.stroke();
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; // que los demás trazos no hereden las puntas redondas
     }
 
     /* ---------------------------------------------------------------- luz */

@@ -8,7 +8,7 @@
  * El equipo apunta siempre a la derecha (hacia el enemigo; el renderizador
  * voltea el sprite) y la cola va del lado contrario para no taparlo.
  *
- * Estados: 'idle' (con respiración, dip 0|1, y cola, sway -1|0|1), 'blink',
+ * Estados: 'idle' y 'blink' (con respiración, dip 0|1, y cola, sway -1|0|1),
  * 'windup' (anticipación), 'strike' (golpe) y 'pounce' (salto del cuerpo a cuerpo).
  * Cada sprite trae `tip`: de dónde sale el disparo, relativo a su origen.
  * La ficha de cada unidad vive en js/data/towers.js → art: { pose, gear, ... }. */
@@ -609,7 +609,7 @@
 
   /** Sprite de una unidad (en caché). level: 0-2. */
   function unit(def, level, state = 'idle', dip = 0, sway = 0) {
-    if (state !== 'idle') { dip = 0; sway = 0; }
+    if (state !== 'idle' && state !== 'blink') { dip = 0; sway = 0; }
     return SPR.get(`unit|${def.id}|${level}|${state}|${dip}|${sway}`, () => draw(def, level, state, dip, sway));
   }
 
