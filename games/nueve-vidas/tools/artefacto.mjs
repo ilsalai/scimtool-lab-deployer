@@ -40,7 +40,7 @@ ${css.map((h) => `<link rel="stylesheet" href="${h}">`).join('\n')}
 :root{color-scheme:dark}
 html{box-sizing:border-box;height:100%}
 body{height:100%}
-#app{height:100%}
+#app{height:100%;padding:0} /* las zonas seguras ya las pone el esqueleto de claude.ai en :root */
 claude-share{display:inline-flex;align-items:center;--claude-height:30px;--claude-radius:8px;--claude-color:#eef2e6;--claude-background:transparent;--claude-font-family:inherit}
 </style>
 ${body.trim()}

@@ -53,6 +53,14 @@
     jolt.freezeUntil = Math.max(jolt.freezeUntil, n + sec / speed);
   }
   const frozen = () => now() < jolt.freezeUntil;
+  /** Golpe seco en la mano (donde el aparato vibra): solo para lo que de verdad pesa. */
+  function thump(ms = 18) {
+    if (!settings.shake) return;
+    try {
+      if (TD.nativo && TD.nativo.vibrar) TD.nativo.vibrar(ms > 25 ? 'HEAVY' : 'MEDIUM');
+      else if (globalThis.navigator && navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) { /* sin vibración */ }
+  }
 
   /* ------------------------------------------------------ curvas */
   const easeOut = (x) => 1 - (1 - x) * (1 - x);
@@ -92,6 +100,12 @@
       sx = 1 + 0.06 * rec; sy = 1 - 0.06 * rec;
     } else if (tw.engaged) state = 'windup';
 
+    if (r.game.state === 'victory' && state !== 'pounce') {
+      // Ganaron: brincan con los brazos en alto.
+      const hop = Math.abs(Math.sin(t * 7 + tw.seed * 3));
+      state = hop > 0.25 ? 'pounce' : 'idle';
+      dy -= hop * 5;
+    }
     if (state === 'idle') {
       dip = Math.floor(t * 1.4 + tw.seed) % 2;
       sway = [0, 1, 0, -1][Math.floor(t * 1.1 + tw.seed * 0.7) % 4];
@@ -296,6 +310,32 @@
         ctx.globalAlpha = 1;
         return true;
       }
+      case 'ko': { // el caído sale despedido en contra del golpe, girando, y se desvanece
+        if (fx.hidden) return true;
+        let look = fx.look;
+        if (fx.loot && SPR.SPECIES[look + '_loot']) look += '_loot';
+        const spr = r.koSprite ? r.koSprite(fx, look) : SPR.walkSprite(look, 1);
+        let vx = fx.fromX != null ? fx.x - fx.fromX : -fx.face, vy = fx.fromY != null ? fx.y - fx.fromY : 0;
+        const d = Math.hypot(vx, vy) || 1; vx /= d; vy /= d;
+        const far = (fx.boss ? 5 : 18) * easeOut(p), up = Math.sin(p * Math.PI) * (fx.boss ? 3 : 13);
+        const x = Math.round(ax + vx * far), y = Math.round(ay + 5 + vy * far * 0.5 - up);
+        const K = r.K, piv = 8;
+        ctx.globalAlpha = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
+        ctx.setTransform(K, 0, 0, K, (x + r.ox) * K, (y - piv + r.oy) * K);
+        ctx.rotate((vx >= 0 ? 1 : -1) * p * (fx.boss ? 0.45 : 2.8));
+        ctx.scale(fx.face < 0 ? -1 : 1, 1);
+        ctx.drawImage(spr.cv, -spr.ox, -spr.oy + piv);
+        if (p < 0.3) { ctx.globalAlpha = 1 - p / 0.3; ctx.drawImage(SPR.mask(spr, 'white', 0xffffffff), -spr.ox, -spr.oy + piv); }
+        // estrellitas del golpe
+        r.artT(ctx);
+        ctx.globalAlpha = 1 - p;
+        for (let i = 0; i < 3; i++) {
+          const a = p * 9 + i * 2.1;
+          dot(vx * far + Math.cos(a) * 7, -16 - up + Math.sin(a) * 3, 2, i % 2 ? '#fff3b0' : '#f1c74c');
+        }
+        ctx.globalAlpha = 1;
+        return true;
+      }
       case 'sparkle': { // brillos dorados al mejorar
         for (let i = 0; i < 10; i++) {
           const h = hash2(i, Math.round(fx.x), 5), x = (h - 0.5) * 22, y = -4 - p * (14 + h * 12) - i % 3 * 3;
@@ -359,5 +399,5 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   }
 
-  TD.anim = { settings, setShake, shake, shakeOffset, freeze, frozen, towerPose, muzzle, enemyKick, launch, projectilePos, trail, stink, drawEffect, drawMark, pow, drawPow };
+  TD.anim = { settings, setShake, shake, shakeOffset, freeze, frozen, thump, towerPose, muzzle, enemyKick, launch, projectilePos, trail, stink, drawEffect, drawMark, pow, drawPow };
 })();

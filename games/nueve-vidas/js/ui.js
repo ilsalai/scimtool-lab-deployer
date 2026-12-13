@@ -379,6 +379,7 @@
           <span class="hint" style="margin-left:14px">Sacudida en los golpes</span><button class="btn small ${TD.anim.settings.shake ? 'primary' : 'ghost'}" data-action="shake">${TD.anim.settings.shake ? 'Activada' : 'Apagada'}</button></div>
         <p class="hint">Altos: sombras, luz, rayos y desenfoque. Medios: sin desenfoque. Bajos: lo mínimo, para equipos modestos. Si el juego va lento, baja solo.</p>
         <p class="hint">${cap(this.campaign.faction.livesPlural)} ${this.campaign.faction.lostVerb}s no vuelven al reiniciar: son del personaje, no del nivel.</p>
+        ${globalThis.claude ? '<div class="btn-row quality"><span class="hint">Compartir</span><claude-share></claude-share></div>' : ''}
         ${this.touch ? '<p class="hint">¿No oyes nada? Revisa el volumen y el interruptor de silencio del teléfono.</p>' : '<p class="hint">Atajos: 1-5 elegir unidad · clic colocar · clic derecho o Esc cancelar · Espacio enviar oleada · P pausa · U mejorar · X vender · M sonido · + / − velocidad</p>'}`);
     }
 
@@ -731,7 +732,7 @@
           break;
         }
         case 'bossKill': {
-          TD.anim.shake(3.2, 0.45); TD.anim.freeze(0.12, this.speed); TD.anim.pow(game, payload.x, payload.y, 'jefe');
+          TD.anim.shake(3.2, 0.45); TD.anim.freeze(0.12, this.speed); TD.anim.pow(game, payload.x, payload.y, 'jefe'); TD.anim.thump(40);
           const text = `${cap(payload.def.fallName || payload.def.name)} cayó. ${payload.def.lastWords || ''}`.trim();
           this.toast(text, 'wave', 6500);
           this.campaign.logOnce('boss', text, this.level.name);
@@ -767,7 +768,7 @@
 
     onLeak({ lost, echo }) {
       TD.audio.play('leak');
-      TD.anim.shake(2.6, 0.35);
+      TD.anim.shake(2.6, 0.35); TD.anim.thump(30);
       const f = this.campaign.faction;
       const entries = this.campaign.loseLives(lost, this.level.name, echo ? f.echoLeak(echo.name) : null);
       for (const en of entries) {

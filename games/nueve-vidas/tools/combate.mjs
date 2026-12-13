@@ -4,7 +4,8 @@
  * estampón, disparo, onda) para revisar las animaciones cuadro por cuadro.
  *
  * Uso: node tools/combate.mjs <carpeta> [nivel] [oleada]
- * Variables: ZOOM (aumento del recorte, 3), W y H (ventana, 1280x800). */
+ * Variables: W y H (ventana, 1280x800), SOLO (lista de momentos separados por coma: windup, disparo,
+ *            impacto, caida, onda, salto, zarpazo, catapulta, estampon, estampon2, vineta). */
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -83,6 +84,7 @@ async function until(name, maxSecs = 40) {
       onda: () => { const t = g.towers.find((t) => t.def.attack === 'pulse' && t.anim > 0.72); return t && { x: t.x, y: t.y }; },
       catapulta: () => { const p = g.projectiles.find((p) => p.lob && p.progress > 0.2 && p.progress < 0.5); return p && { x: (p.tower.x + p.tx) / 2, y: (p.tower.y + p.ty) / 2 }; },
       vineta: () => { const f = g.effects.find((f) => f.type === 'pow' && f.age > 0.07 && f.age < 0.12); return f && { x: f.x, y: f.y + 14 }; },
+      caida: () => { const f = g.effects.find((f) => f.type === 'ko' && !f.hidden && f.age > 0.14 && f.age < 0.22); return f && { x: f.x, y: f.y }; },
       impacto: () => { const f = g.effects.find((f) => f.type === 'hit' && f.age > 0.02 && f.age < 0.06); return f && { x: f.x, y: f.y }; },
     };
     const fn = conds[name];
@@ -105,7 +107,8 @@ async function until(name, maxSecs = 40) {
   return res;
 }
 
-const shots = ['windup', 'disparo', 'impacto', 'onda', 'salto', 'zarpazo', 'catapulta', 'estampon', 'estampon2', 'vineta'];
+const todas = ['windup', 'disparo', 'impacto', 'caida', 'onda', 'salto', 'zarpazo', 'catapulta', 'estampon', 'estampon2', 'vineta'];
+const shots = process.env.SOLO ? process.env.SOLO.split(',') : todas;
 for (const name of shots) {
   const clip = await until(name);
   if (!clip) { console.log(`${name}: no ocurrió`); continue; }
